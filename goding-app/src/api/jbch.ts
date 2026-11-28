@@ -6,7 +6,8 @@
 // - 교제록 posting happens server-side in `gyoje-approve`.
 // Without Supabase settings the app runs on the example data in ./mock.ts.
 
-import type { Member, Verse } from './types';
+import type { Chapter, Member, Verse } from './types';
+import { segmentCodes } from '../lib/mccheyne';
 import * as mock from './mock';
 import { callFunction, supabase } from './supabase';
 
@@ -50,13 +51,13 @@ async function proxy<T>(path: string, body: Record<string, unknown>): Promise<T>
   return callFunction<T>('jbch', { path, body });
 }
 
-/** 31. 토브성경 — one chapter. bCode/eCode are the first/last verse codes (책2+장3+절3), e.g. 19145001~19145999. */
-export async function getChapter(book: number, chapter: number): Promise<Verse[]> {
-  if (!supabase) return mock.chapter(book, chapter);
-  const r = await proxy<{ status?: string; result?: Array<{ code: string; paragraph: number | string; sentence: string }> } | Array<{ code: string; paragraph: number | string; sentence: string }>>(
-    '/in/load_bible.php',
-    { bCode: `${String(book).padStart(2, '0')}${String(chapter).padStart(3, '0')}001`, eCode: `${String(book).padStart(2, '0')}${String(chapter).padStart(3, '0')}999`, langCode: 'kor' },
-  );
-  const rows = Array.isArray(r) ? r : r.result ?? [];
-  return rows.map((v) => ({ code: String(v.code), paragraph: Number(v.paragraph), sentence: v.sentence }));
+/** 31. 토브성경 — every verse of a reading. bCode/eCode are the first/last verse codes (책2+장3+절3),
+ * so one call can span chapters (e.g. 출애굽기 11:1-12:21). */
+export async function getReading(c: Chapter): Promise<Verse[]> {
+  if (!supabase) return mock.chapter(c.book, c.chapter);
+  type Row = { code: string; chapter: number | string; paragraph: number | string; sentence: string };
+  const segs = c.segments ?? [{ from: [c.chapter, 1] as [number, number], to: [c.chapter, 999] as [number, number] }];
+  const parts = await Promise.all(segs.map((s) => proxy<{ result?: Row[] } | Row[]>('/in/load_bible.php', { ...segmentCodes(c.book, s), langCode: 'kor' })));
+  return parts.flatMap((r) => (Array.isArray(r) ? r : r.result ?? []))
+    .map((v) => ({ code: String(v.code), chapter: Number(v.chapter), paragraph: Number(v.paragraph), sentence: v.sentence }));
 }

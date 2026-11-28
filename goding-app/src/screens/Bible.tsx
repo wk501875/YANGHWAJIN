@@ -1,49 +1,91 @@
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApp, useDerived } from '../store/AppStore';
-import { dateKey, readingFor } from '../lib/mccheyne';
+import { dateKey, fromKey, readingFor } from '../lib/mccheyne';
 import { Icon } from '../components/Icon';
+import { WEEKDAYS } from '../components/ui';
+
+const label = (d: Date) => `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}`;
+const shift = (key: string, n: number) => { const d = fromKey(key); d.setDate(d.getDate() + n); return dateKey(d); };
 
 export function Bible() {
   const { s } = useApp();
-  const { doneToday, streak, monthChapters, sharedToday } = useDerived();
-  const now = new Date();
-  const chapters = readingFor(now);
-  const done = s.readDone[dateKey(now)] ?? [];
+  const { streak, monthChapters, sharedToday } = useDerived();
+  const [params, setParams] = useSearchParams();
+  const todayKey = dateKey(new Date());
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(params.get('d') ?? '') ? params.get('d')! : todayKey;
+  const isToday = day === todayKey;
+  const q = isToday ? '' : `?d=${day}`;
+  const chapters = readingFor(fromKey(day));
+  const done = s.readDone[day] ?? [];
+  const go = (key: string) => setParams(key === todayKey ? {} : { d: key });
+
+  // 밀린 읽기: the last 7 days before today that are not finished (exam days excluded).
+  const started = s.startedOn ?? (Object.keys(s.readDone).sort()[0] || todayKey);
+  const missed = Array.from({ length: 7 }, (_, k) => shift(todayKey, -(k + 1)))
+    .filter((key) => key >= started && !s.exams.some((e) => key >= e.start && key <= e.end))
+    .map((key) => ({ key, left: 4 - (s.readDone[key]?.length ?? 0) }))
+    .filter((x) => x.left > 0);
+  const missedTotal = missed.reduce((n, x) => n + x.left, 0);
 
   return (
     <main className="page">
-      <div className="topbar"><span className="title">성경읽기</span><span className="small muted">{now.getMonth() + 1}월 {now.getDate()}일 맥체인</span></div>
+      <div className="topbar"><span className="title">성경읽기</span><span className="small muted">맥체인 1년 읽기표</span></div>
 
-      <section className="card" style={{ padding: '6px 20px' }}>
-        {chapters.map((c, i) => {
-          const on = done.includes(i);
-          return (
-            <Link key={c.ref} to={`/read/${i}`} className="list-row" style={{ padding: '16px 0' }}>
-              <span style={{ width: 26, height: 26, borderRadius: 8, display: 'grid', placeItems: 'center', background: on ? 'var(--accent)' : 'var(--sunk)', color: '#fff', flex: 'none' }}>
-                {on && <Icon name="check" size={15} stroke={3} />}
-              </span>
-              <span style={{ flex: 1 }}>
-                <span style={{ fontSize: 17, fontWeight: 600, color: on ? 'var(--muted)' : 'var(--ink)' }}>{c.ref}</span>
-                <span className="tiny muted" style={{ display: 'block' }}>{i < 2 ? '가정' : '개인'} 읽기 {i % 2 + 1}</span>
-              </span>
-              <span className="small muted">{on ? '읽음' : '읽기'}</span>
-              <Icon name="next" size={18} />
-            </Link>
-          );
-        })}
+      <section className="card stack" style={{ gap: 4, padding: '12px 12px 6px' }}>
+        <div className="row between" style={{ padding: '0 4px 4px' }}>
+          <button className="circle-btn" onClick={() => go(shift(day, -1))} aria-label="전날"><Icon name="back" /></button>
+          <div style={{ textAlign: 'center' }}>
+            <div className="bold" style={{ fontSize: 17 }}>{label(fromKey(day))}</div>
+            <div className="tiny muted">{isToday ? '오늘' : <button className="btn sm soft" style={{ padding: '2px 8px', marginTop: 2 }} onClick={() => go(todayKey)}>오늘로</button>}</div>
+          </div>
+          <button className="circle-btn" onClick={() => go(shift(day, 1))} aria-label="다음 날"><Icon name="next" /></button>
+        </div>
+        <div style={{ padding: '0 8px' }}>
+          {chapters.map((c, i) => {
+            const on = done.includes(i);
+            return (
+              <Link key={i} to={`/read/${i}${q}`} className="list-row" style={{ padding: '14px 0' }}>
+                <span style={{ width: 26, height: 26, borderRadius: 8, display: 'grid', placeItems: 'center', background: on ? 'var(--accent)' : 'var(--sunk)', color: '#fff', flex: 'none' }}>
+                  {on && <Icon name="check" size={15} stroke={3} />}
+                </span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ fontSize: 17, fontWeight: 600, color: on ? 'var(--muted)' : 'var(--ink)' }}>{c.ref}</span>
+                  <span className="tiny muted" style={{ display: 'block' }}>{i < 2 ? '가정' : '개인'} 읽기 {i % 2 + 1}</span>
+                </span>
+                <span className="small muted">{on ? '읽음' : '읽기'}</span>
+                <Icon name="next" size={18} />
+              </Link>
+            );
+          })}
+        </div>
       </section>
 
+      {missedTotal > 0 && (
+        <section className="card stack" style={{ gap: 4 }}>
+          <div className="row between"><h3>밀린 읽기</h3><span className="small muted">최근 7일 · {missedTotal}장</span></div>
+          {missed.map((x) => (
+            <button key={x.key} className="list-row" style={{ border: 0, background: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }} onClick={() => go(x.key)}>
+              <span style={{ flex: 1 }}>{label(fromKey(x.key))}</span>
+              <span className="tag">{x.left}장 남음</span>
+              <Icon name="next" size={18} />
+            </button>
+          ))}
+          <span className="tiny muted">밀린 장을 읽어도 그 날짜의 기록으로 들어가요. 시험 기간으로 등록한 날은 빠져요.</span>
+        </section>
+      )}
+
       <div className="grid2">
-        <section className="card tight stack" style={{ gap: 4 }}><span className="small muted">오늘</span><span className="mid num">{doneToday} / 4장</span></section>
         <section className="card tight stack" style={{ gap: 4 }}><span className="small muted">연속</span><span className="mid num">{streak}일</span></section>
         <section className="card tight stack" style={{ gap: 4 }}><span className="small muted">이번 달</span><span className="mid num">{monthChapters}장</span></section>
-        <section className="card tight stack" style={{ gap: 4 }}><span className="small muted">하이라이트</span><span className="mid num">{Object.keys(s.highlights).length}개</span></section>
       </div>
       <section className="card tight row between">
         <span className="small">오늘 카톡 공유</span>
         <span className={`tag ${sharedToday ? 'blue' : ''}`}>{sharedToday ? '완료 · 말씀왕 +1점' : '아직'}</span>
       </section>
-      <p className="tiny muted" style={{ margin: '0 6px' }}>구절을 누르면 형광펜, 복사, 카톡 공유를 할 수 있어요. 공유는 하루 1번까지 분반 말씀왕 점수에 들어가요.</p>
+      <p className="tiny muted" style={{ margin: '0 6px' }}>
+        구절을 누르면 형광펜, 복사, 카톡 공유를 할 수 있어요. 공유는 하루 1번까지 분반 말씀왕 점수에 들어가요.<br />
+        읽기표 출처: <a href="https://github.com/willswire/mcheyne" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>willswire/mcheyne</a> (Apache 2.0)
+      </p>
     </main>
   );
 }

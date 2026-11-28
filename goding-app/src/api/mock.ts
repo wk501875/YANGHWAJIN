@@ -27,7 +27,7 @@ const PSALM_145: Verse[] = [
   [19, '저는 자기를 경외하는 자의 소원을 이루시며 또 저희 부르짖음을 들으사 구원하시리로다'],
   [20, '여호와께서 자기를 사랑하는 자는 다 보호하시나 악인은 다 멸하시리로다'],
   [21, '내 입이 여호와의 영예를 말하며 모든 육체가 그 거룩한 이름을 영영히 송축할지로다'],
-].map(([n, s]) => ({ code: `19145${String(n).padStart(3, '0')}`, paragraph: n as number, sentence: s as string }));
+].map(([n, s]) => ({ code: `19145${String(n).padStart(3, '0')}`, chapter: 145, paragraph: n as number, sentence: s as string }));
 
 export async function chapter(_book: number, _chapter: number): Promise<Verse[]> {
   await wait(150);

@@ -14,6 +14,7 @@ interface State {
   hash: string | null;
   user: AppUser | null;
   readDone: Record<string, number[]>; // dateKey → done chapter indexes (0..3)
+  startedOn: string | null; // first day this user used the app (밀린 읽기 counts from here)
   streakBase: number; // days before the first local record
   sharedOn: Record<string, true>;
   highlights: Record<string, 'yellow' | 'mint' | 'blue'>;
@@ -39,6 +40,7 @@ function initial(): State {
     hash: null,
     user: null,
     readDone: {},
+    startedOn: null,
     streakBase: 0,
     sharedOn: {},
     highlights: {},
@@ -94,7 +96,7 @@ function useStoreValue() {
   const update = useCallback((f: (p: State) => Partial<State>) => setS((p) => ({ ...p, ...f(p) })), []);
 
   const actions = useMemo(() => ({
-    signIn(hash: string, user: AppUser) { update(() => ({ hash, user })); },
+    signIn(hash: string, user: AppUser) { update((p) => ({ hash, user, startedOn: p.startedOn ?? today() })); },
     signOut() { void logout(); setS(initial()); },
     setUser(patch: Partial<AppUser>) { update((p) => ({ user: p.user ? { ...p.user, ...patch } : p.user })); },
     demoRole(role: Role) {
@@ -107,9 +109,9 @@ function useStoreValue() {
       update((p) => ({ user: p.user ? { ...p.user, role, ...titles[role] } : p.user }));
     },
 
-    markRead(idx: number) {
+    markRead(idx: number, day?: string) {
       update((p) => {
-        const k = today();
+        const k = day ?? today();
         const done = new Set(p.readDone[k] ?? []);
         done.add(idx);
         return { readDone: { ...p.readDone, [k]: [...done].sort() } };

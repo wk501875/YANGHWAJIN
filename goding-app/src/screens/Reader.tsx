@@ -57,23 +57,28 @@ export function Reader() {
 
       {jbch.isMock && <div className="tag" style={{ alignSelf: 'center' }}>개발 모드 · 예시 본문(시편 145편)</div>}
 
-      <article className="card" style={{ fontSize: 18, lineHeight: 1.85, letterSpacing: '-0.02em', color: 'var(--ink)' }}>
+      <article className="card" style={{ fontSize: 18, lineHeight: 1.7, letterSpacing: '-0.02em', color: 'var(--ink)', display: 'flex', flexDirection: 'column', gap: 2, padding: '14px 16px' }}>
         {err && <p className="muted small">{err}</p>}
         {!verses && !err && <p className="muted small">본문을 불러오는 중…</p>}
         {verses?.map((v) => {
           const h = s.highlights[v.code];
+          const picked = sel?.code === v.code;
           return (
-            <span key={v.code}>
-              <span
-                role="button" tabIndex={0}
-                onClick={() => setSel(v)}
-                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSel(v)}
-                style={{ background: sel?.code === v.code ? 'var(--accent-soft)' : h ? HL[h] : undefined, borderRadius: 4, padding: '1px 2px', cursor: 'pointer', textDecoration: sel?.code === v.code ? 'underline var(--accent) 2px' : undefined, textUnderlineOffset: 6, WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}
-              >
-                <sup style={{ fontSize: 11, color: 'var(--faint)', fontWeight: 600, marginRight: 4 }}>{v.paragraph}</sup>
-                {v.sentence}
-              </span>{' '}
-            </span>
+            <button
+              key={v.code}
+              type="button"
+              onClick={() => setSel(v)}
+              aria-pressed={picked}
+              style={{
+                display: 'grid', gridTemplateColumns: '28px 1fr', gap: 8, width: '100%', textAlign: 'left',
+                border: 0, borderRadius: 10, padding: '8px 8px 8px 4px', margin: '0 -4px', cursor: 'pointer', font: 'inherit', color: 'inherit',
+                background: picked ? 'var(--accent-soft)' : h ? HL[h] : 'transparent',
+                boxShadow: picked ? 'inset 0 0 0 1.5px var(--accent)' : undefined,
+              }}
+            >
+              <span style={{ fontSize: 13, color: picked ? 'var(--accent)' : 'var(--faint)', fontWeight: 600, textAlign: 'right', paddingTop: 4 }} className="num">{v.paragraph}</span>
+              <span>{v.sentence}</span>
+            </button>
           );
         })}
       </article>

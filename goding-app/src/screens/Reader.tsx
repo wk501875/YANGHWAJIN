@@ -18,7 +18,7 @@ export function Reader() {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(params.get('d') ?? '') ? params.get('d')! : todayKey;
   const isToday = day === todayKey;
   const q = isToday ? '' : `?d=${day}`;
-  const { s, markRead, highlight, share, toast } = useApp();
+  const { s, markRead, highlight, share, toast, setReaderSize } = useApp();
   const chapters = readingFor(fromKey(day));
   const c = chapters[i];
   const [verses, setVerses] = useState<Verse[] | null>(null);
@@ -61,12 +61,15 @@ export function Reader() {
           <div className="eyebrow">{isToday ? '오늘' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`} 맥체인 {i + 1} / 4</div>
           <div className="title" style={{ fontSize: 18 }}>{c.ref}</div>
         </div>
-        <span style={{ width: 44 }} />
+        <div className="row" style={{ gap: 2 }} role="group" aria-label="글자 크기">
+          <button className="circle-btn" style={{ width: 36, fontSize: 13, fontWeight: 700 }} onClick={() => setReaderSize(s.readerSize - 1.5)} aria-label="글자 작게" disabled={s.readerSize <= 15}>가-</button>
+          <button className="circle-btn" style={{ width: 36, fontSize: 16, fontWeight: 700 }} onClick={() => setReaderSize(s.readerSize + 1.5)} aria-label="글자 크게" disabled={s.readerSize >= 24}>가+</button>
+        </div>
       </div>
 
       {jbch.isMock && <div className="tag" style={{ alignSelf: 'center' }}>개발 모드 · 예시 본문(시편 145편)</div>}
 
-      <article className="card" style={{ fontSize: 18, lineHeight: 1.7, letterSpacing: '-0.02em', color: 'var(--ink)', display: 'flex', flexDirection: 'column', gap: 2, padding: '14px 16px' }}>
+      <article className="card" style={{ fontSize: s.readerSize, lineHeight: 1.7, letterSpacing: '-0.02em', color: 'var(--ink)', display: 'flex', flexDirection: 'column', gap: 2, padding: '14px 16px' }}>
         {err && <p className="muted small">{err}</p>}
         {!verses && !err && <p className="muted small">본문을 불러오는 중…</p>}
         {verses?.length === 0 && <p className="muted small">본문이 없어요.</p>}

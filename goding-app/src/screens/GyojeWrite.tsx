@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CLASSES, PEOPLE, PENDING_PRAYERS } from '../api/mock';
 import { personOf, useApp } from '../store/AppStore';
@@ -26,6 +26,12 @@ export function GyojeWrite() {
   const [word, setWord] = useState('');
   const [body, setBody] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
+  useEffect(() => {
+    const urls = photos.map((f) => URL.createObjectURL(f));
+    setPreviews(urls);
+    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+  }, [photos]);
   const [attend, setAttend] = useState<Record<string, boolean>>({});
   const [prayers, setPrayers] = useState(PENDING_PRAYERS.map((p) => ({ name: p.who.name, text: p.text })));
   const total = Object.values(ROSTER).flat().length;
@@ -49,8 +55,17 @@ export function GyojeWrite() {
         <div className="field"><label htmlFor="gd">날짜</label><input id="gd" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
         <div className="field">
           <label htmlFor="gp">사진</label>
-          <input id="gp" type="file" accept="image/*" multiple className="input" onChange={(e) => setPhotos([...(e.target.files ?? [])])} />
-          {photos.length > 0 && <span className="tiny muted">{photos.length}장 선택됨</span>}
+          <input id="gp" type="file" accept="image/*" multiple className="input" onChange={(e) => setPhotos([...photos, ...(e.target.files ?? [])].slice(0, 10))} />
+          {photos.length > 0 && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+              {previews.map((src, k) => (
+                <div key={src} style={{ position: 'relative' }}>
+                  <img src={src} alt={`선택한 사진 ${k + 1}`} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 12, display: 'block' }} />
+                  <button type="button" className="btn grey sm" style={{ position: 'absolute', top: 4, right: 4, padding: '2px 8px' }} onClick={() => setPhotos(photos.filter((_, i) => i !== k))} aria-label={`사진 ${k + 1} 빼기`}>빼기</button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

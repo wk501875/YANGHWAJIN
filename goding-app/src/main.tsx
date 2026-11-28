@@ -6,6 +6,13 @@ import './styles/global.css';
 import { AppStoreProvider } from './store/AppStore';
 import { App } from './App';
 
+// Offline app shell (production builds only).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => undefined); });
+}
+// Android Chrome offers a one-tap install; keep the event so the install card can use it.
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); (window as unknown as { __installPrompt?: Event }).__installPrompt = e; });
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <HashRouter>

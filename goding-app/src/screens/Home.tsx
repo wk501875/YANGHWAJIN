@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CLASSES, SCORES, STUDENTS } from '../api/mock';
 import { personOf, useApp, useDerived } from '../store/AppStore';
@@ -6,6 +6,8 @@ import { dateKey, readingFor } from '../lib/mccheyne';
 import { fmt1, rank, studyScore, wordScore, wordScoreWithOneMore } from '../lib/scoring';
 import { Icon } from '../components/Icon';
 import { className, nameLabel, WEEKDAYS } from '../components/ui';
+import { InstallCard } from '../components/InstallCard';
+import { prefetchReadings } from '../api/jbch';
 
 const READ_BADGES = [10, 30, 50, 100, 200, 300, 365];
 
@@ -28,6 +30,8 @@ export function Home() {
   const nextBadge = READ_BADGES.find((n) => n > streak);
   const me = nameLabel(personOf(u));
   const birthday = STUDENTS[3];
+  // Save today's four readings for offline reading.
+  useEffect(() => { prefetchReadings(chapters); }, [chapters[0].ref]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <main className="page">
@@ -43,7 +47,7 @@ export function Home() {
         </div>
         <div className="row" style={{ alignItems: 'baseline', gap: 6 }}>
           <span className="big num">{doneToday}</span>
-          <span style={{ fontSize: 20, color: '#8b95a1', fontWeight: 600 }}>/ 4장</span>
+          <span style={{ fontSize: 20, color: 'var(--faint)', fontWeight: 600 }}>/ 4장</span>
         </div>
         <div className="segbar" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }} aria-hidden="true">
           {chapters.map((c, i) => <span key={c.ref} className={doneIdx.includes(i) ? 'on' : ''} />)}
@@ -68,6 +72,8 @@ export function Home() {
           <span className="tiny muted">{s.study.runningSince ? <b className="blue">공부 중</b> : '타이머 열기 ›'}</span>
         </Link>
       </div>
+
+      <InstallCard />
 
       {u.classId && (
         <section className="card stack">

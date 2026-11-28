@@ -111,7 +111,7 @@ function ResumeBar() {
   if (!s.study.resumePending || loc.pathname === '/study') return null;
   return (
     <div style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 76px)', zIndex: 25, padding: '0 16px' }}>
-      <div className="row" style={{ maxWidth: 448, margin: '0 auto', background: 'var(--ink)', color: '#fff', borderRadius: 16, padding: '10px 10px 10px 16px', gap: 8 }}>
+      <div className="row" style={{ maxWidth: 448, margin: '0 auto', background: 'var(--inv)', color: 'var(--inv-fg)', borderRadius: 16, padding: '10px 10px 10px 16px', gap: 8 }}>
         <span className="small" style={{ flex: 1 }}>쉬는 시간 끝! 다음 1시간을 시작할까요?</span>
         <button className="btn sm" onClick={() => { resumeStudy(); nav('/study'); }}>공부 이어 하기</button>
         <button className="btn sm grey" onClick={dismissResume} aria-label="닫기">나중에</button>

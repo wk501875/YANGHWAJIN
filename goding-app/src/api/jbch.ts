@@ -57,7 +57,23 @@ export async function getReading(c: Chapter): Promise<Verse[]> {
   if (!supabase) return mock.chapter(c.book, c.chapter);
   type Row = { code: string; chapter: number | string; paragraph: number | string; sentence: string };
   const segs = c.segments ?? [{ from: [c.chapter, 1] as [number, number], to: [c.chapter, 999] as [number, number] }];
-  const parts = await Promise.all(segs.map((s) => proxy<{ result?: Row[] } | Row[]>('/in/load_bible.php', { ...segmentCodes(c.book, s), langCode: 'kor' })));
-  return parts.flatMap((r) => (Array.isArray(r) ? r : r.result ?? []))
-    .map((v) => ({ code: String(v.code), chapter: Number(v.chapter), paragraph: Number(v.paragraph), sentence: v.sentence }));
+  const key = `bible:${c.book}:${segs.map((s) => `${s.from.join('.')}-${s.to.join('.')}`).join(',')}`;
+  try {
+    const parts = await Promise.all(segs.map((s) => proxy<{ result?: Row[] } | Row[]>('/in/load_bible.php', { ...segmentCodes(c.book, s), langCode: 'kor' })));
+    const verses = parts.flatMap((r) => (Array.isArray(r) ? r : r.result ?? []))
+      .map((v) => ({ code: String(v.code), chapter: Number(v.chapter), paragraph: Number(v.paragraph), sentence: v.sentence }));
+    try { localStorage.setItem(key, JSON.stringify(verses)); } catch { /* storage full or blocked */ }
+    return verses;
+  } catch (e) {
+    // Offline: fall back to the copy saved the last time this reading was opened or prefetched.
+    try { const saved = localStorage.getItem(key); if (saved) return JSON.parse(saved) as Verse[]; } catch { /* ignore */ }
+    console.warn('Bible fetch failed', e);
+    throw new Error('인터넷에 연결되지 않았어요. 연결되면 다시 열어 주세요.');
+  }
+}
+
+/** Fetch and save today's readings in the background so they can be read offline later. */
+export function prefetchReadings(chapters: Chapter[]): void {
+  if (!supabase || !navigator.onLine) return;
+  for (const c of chapters) void getReading(c).catch(() => undefined);
 }

@@ -16,6 +16,8 @@ interface State {
   user: AppUser | null;
   readDone: Record<string, number[]>; // dateKey → done chapter indexes (0..3)
   startedOn: string | null; // first day this user used the app (밀린 읽기 counts from here)
+  readerSize: number; // 성경 글자 크기 px
+  installDismissed: boolean;
   streakBase: number; // days before the first local record
   sharedOn: Record<string, true>;
   highlights: Record<string, 'yellow' | 'mint' | 'blue'>;
@@ -42,6 +44,8 @@ function initial(): State {
     user: null,
     readDone: {},
     startedOn: null,
+    readerSize: 18,
+    installDismissed: false,
     streakBase: 0,
     sharedOn: {},
     highlights: {},
@@ -151,6 +155,8 @@ function useStoreValue() {
     resumeStudy() { update((p) => ({ study: { ...p.study, runningSince: Date.now(), lastSeen: Date.now(), resumePending: false } })); },
     dismissResume() { update((p) => ({ study: { ...p.study, resumePending: false } })); },
     addExam(start: string, end: string) { update((p) => ({ exams: [...p.exams, { start, end }] })); },
+    setReaderSize(px: number) { update(() => ({ readerSize: Math.min(24, Math.max(15, px)) })); },
+    dismissInstall() { update(() => ({ installDismissed: true })); },
     removeExam(start: string, end: string) { update((p) => ({ exams: p.exams.filter((e) => !(e.start === start && e.end === end)) })); },
 
     toggleLike(id: string) { update((p) => { const l = { ...p.liked }; if (l[id]) delete l[id]; else l[id] = true; return { liked: l }; }); },

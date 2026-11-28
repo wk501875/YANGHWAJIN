@@ -18,10 +18,9 @@ export function Avatar({ name, src, size = 40 }: { name: string; src?: string; s
   );
 }
 
-/** Name label used everywhere: students "이름 · 분반", teachers "이름 선생님 · 분반", 주임·차장 "이름 직분". */
+/** Name label used everywhere: students "이름 · 분반"; every teacher (교사, 주임, 차장) just "이름 선생님". */
 export function nameLabel(p: Person): { main: string; sub: string } {
-  if (p.title) return { main: `${p.name} ${p.title}`, sub: '' };
-  if (p.role === 'teacher') return { main: `${p.name} 선생님`, sub: className(p.classId) };
+  if (p.role === 'teacher' || p.role === 'admin') return { main: `${p.name} 선생님`, sub: '' };
   return { main: p.name + (p.role === 'officer' ? ' (임원)' : ''), sub: className(p.classId) };
 }
 

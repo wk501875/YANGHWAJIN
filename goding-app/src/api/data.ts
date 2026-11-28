@@ -51,14 +51,14 @@ const PROFILE = 'id, name, class_id, role, title';
 
 export async function listClasses(): Promise<ClassGroup[]> {
   if (!supabase) return mock.CLASSES;
-  const classes = check(await db().from('classes').select('id, name, sex, sort').order('sort'), '분반 목록') as Array<{ id: string; name: string }>;
+  const classes = check(await db().from('classes').select('id, name, sex, sort, teacher_name').order('sort'), '분반 목록') as Array<{ id: string; name: string; teacher_name: string | null }>;
   const { data: members } = await db().from('profiles').select('class_id, role, name, approved').eq('approved', true);
   return classes.map((c) => {
     const inClass = (members ?? []).filter((m) => m.class_id === c.id);
     return {
       id: c.id, name: c.name,
       members: inClass.filter((m) => m.role === 'student' || m.role === 'officer').length,
-      teacher: inClass.find((m) => m.role === 'teacher')?.name ?? '',
+      teacher: inClass.find((m) => m.role === 'teacher')?.name ?? c.teacher_name ?? '',
     };
   });
 }

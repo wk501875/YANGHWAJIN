@@ -59,13 +59,13 @@ npm run build      # dist/ 에 정적 파일 생성
 - 화면 데이터를 예시 데이터 → Supabase 테이블로 바꾸기 (게시판, 기록, 순위, 투표 등)
 - 구글 시트 연동 (주일 출석 읽기, 토요교제 쓰기, 새 달 탭) — 서비스 계정
 - 웹 푸시 알림, 맥체인 365일 데이터, 공식 카카오 공유
-- 토브성경 `eCode` 형식 확인 (실제 토큰으로)
 
 ## 깨사모 API 메모
 
 - 모든 요청: `dev_name`, `tokenId` (서버에서만 붙임). 회원 기능은 로그인 `hash` 필요.
 - 로그인 `/in/login.php` 응답은 `output=1`일 때 JSON (`result`, `hash`).
 - 로그인 `/in/login.php` → `hash`. 회원정보 `/in/member_json.php` (이름·성별·교회·생일·프로필 사진).
-- 토브성경 `/in/load_bible.php` (`bCode`, `eCode`, `langCode=kor`) — eCode 형식은 실제 토큰으로 확인 필요.
+- 토브성경 `/in/load_bible.php`: `bCode`=시작 절 코드, `eCode`=끝 절 코드 (책2+장3+절3). 한 장 = `19145001`~`19145999`.
+- 일산교회 `chId`=86, 일산 교회학교 중고등부 게시판 `boardId`=12962.
 - 교제록: 첨부 `/in/boardb_upload_json.php`(파일당 1번) → 글쓰기 `/in/boardb_write_json.php`. 수정 API 없음(삭제 후 재등록).
 - 고등부 달력 `/ex/church_schedule.php` (`act=groups`로 부서코드 찾기), 주암송 `/ex/bible_memory.php`.

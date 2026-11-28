@@ -44,12 +44,12 @@ async function proxy<T>(path: string, body: Record<string, unknown>): Promise<T>
   return callFunction<T>('jbch', { path, body });
 }
 
-/** 31. 토브성경 — one chapter. TODO(verify): eCode format with the live token (책2+장3 assumed). */
+/** 31. 토브성경 — one chapter. bCode/eCode are the first/last verse codes (책2+장3+절3), e.g. 19145001~19145999. */
 export async function getChapter(book: number, chapter: number): Promise<Verse[]> {
   if (!supabase) return mock.chapter(book, chapter);
   const r = await proxy<{ status?: string; result?: Array<{ code: string; paragraph: number | string; sentence: string }> } | Array<{ code: string; paragraph: number | string; sentence: string }>>(
     '/in/load_bible.php',
-    { bCode: String(book), eCode: `${String(book).padStart(2, '0')}${String(chapter).padStart(3, '0')}`, langCode: 'kor' },
+    { bCode: `${String(book).padStart(2, '0')}${String(chapter).padStart(3, '0')}001`, eCode: `${String(book).padStart(2, '0')}${String(chapter).padStart(3, '0')}999`, langCode: 'kor' },
   );
   const rows = Array.isArray(r) ? r : r.result ?? [];
   return rows.map((v) => ({ code: String(v.code), paragraph: Number(v.paragraph), sentence: v.sentence }));

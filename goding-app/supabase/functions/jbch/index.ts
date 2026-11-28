@@ -11,6 +11,7 @@ const ALLOW = new Set([
   '/ex/church.php',            // 교회 목록 (chId 찾기)
   '/ex/church_meeting.php',    // 정기모임
   '/ex/church_notice.php',     // 공지사항
+  '/in/load_category_board.php', // 게시판 목록 (교제록 게시판 ID 찾기)
 ]);
 
 Deno.serve(async (req) => {

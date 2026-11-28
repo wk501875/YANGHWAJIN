@@ -430,3 +430,112 @@ export async function deleteSuggestion(id: string) {
   if (!supabase) { M.suggestions = M.suggestions.filter((x) => x.id !== id); return; }
   check(await db().from('suggestions').delete().eq('id', id), '건의 삭제');
 }
+
+// ---------------------------------------------------------------- notifications
+
+export interface AppNotification { id: number; kind: string; title: string; body?: string; link?: string; at: string; read: boolean }
+
+const MOCK_NOTES: AppNotification[] = [
+  { id: 1, kind: 'notice', title: '새 공지', body: '12월 겨울 수련회 신청 안내', link: '/board?tab=notice', at: new Date(Date.now() - 3600e3).toISOString(), read: false },
+  { id: 2, kind: 'comment', title: '내 글에 댓글이 달렸어요', body: '같이 기도할게!', link: '/board?tab=prayer', at: new Date(Date.now() - 86400e3).toISOString(), read: true },
+];
+
+export async function listNotifications(): Promise<AppNotification[]> {
+  if (!supabase) return MOCK_NOTES.map((n) => ({ ...n }));
+  const rows = check(await db().from('notifications').select('id, kind, title, body, link, created_at, read_at').order('created_at', { ascending: false }).limit(50), '알림') as Array<{ id: number; kind: string; title: string; body: string | null; link: string | null; created_at: string; read_at: string | null }>;
+  return rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body ?? undefined, link: r.link ?? undefined, at: r.created_at, read: !!r.read_at }));
+}
+export async function unreadCount(): Promise<number> {
+  if (!supabase) return MOCK_NOTES.filter((n) => !n.read).length;
+  const { count } = await db().from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null);
+  return count ?? 0;
+}
+export async function markAllRead() {
+  if (!supabase) { MOCK_NOTES.forEach((n) => { n.read = true; }); return; }
+  const me = await uid();
+  background(db().from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', me).is('read_at', null), '알림 읽음');
+}
+
+/** 분반에 알리기: returns how many classmates were notified. Once a day. */
+export async function nudgeClass(): Promise<number> {
+  if (!supabase) return 5;
+  const { data, error } = await db().rpc('nudge_class');
+  if (error) throw new Error(error.message.replace(/^.*?: /, ''));
+  return Number(data ?? 0);
+}
+
+// ---------------------------------------------------------------- web push
+
+function b64ToBytes(b64: string): Uint8Array {
+  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+export function pushSupported(): boolean {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+
+export async function pushEnabled(): Promise<boolean> {
+  if (!pushSupported()) return false;
+  const reg = await navigator.serviceWorker.getRegistration();
+  return !!(await reg?.pushManager.getSubscription());
+}
+
+/** Ask permission, subscribe this phone and save the subscription. Throws a readable message on failure. */
+export async function enablePush(): Promise<void> {
+  if (!pushSupported()) throw new Error('이 브라우저는 알림을 지원하지 않아요. 아이폰은 홈 화면에 추가한 뒤 켜 주세요.');
+  if (!supabase) throw new Error('개발 모드에서는 알림을 켤 수 없어요.');
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('알림 권한이 꺼져 있어요. 휴대폰 설정에서 이 앱의 알림을 허용해 주세요.');
+  const reg = await navigator.serviceWorker.ready;
+  const { data: cfg } = await db().from('app_config').select('value').eq('key', 'vapid_public').single();
+  if (!cfg?.value) throw new Error('알림 설정을 불러오지 못했어요.');
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(cfg.value) });
+  const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+  const me = await uid();
+  check(await db().from('push_subscriptions').upsert({ endpoint: j.endpoint, user_id: me, p256dh: j.keys.p256dh, auth: j.keys.auth }), '알림 켜기');
+}
+
+export async function disablePush(): Promise<void> {
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return;
+  if (supabase) await db().from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+  await sub.unsubscribe();
+}
+
+// ---------------------------------------------------------------- 고등부 달력
+
+export interface CalEvent { id?: string; date: string; endDate?: string; title: string; source: 'app' | 'church' | 'jbch' | 'exam' }
+const CHURCH_ID = '86';
+const YOUTH_GCODE = 4468; // 일산교회 홈페이지 일정의 "중고등부"
+
+export async function calendar(fromKey: string, toKey: string, myExams: Array<{ start: string; end: string }>): Promise<CalEvent[]> {
+  const exams: CalEvent[] = myExams.filter((e) => e.end >= fromKey && e.start <= toKey).map((e) => ({ date: e.start, endDate: e.end, title: '내 시험 기간', source: 'exam' }));
+  if (!supabase) return [...mock.EVENTS.map((e) => ({ ...e, source: e.source as CalEvent['source'] })), ...exams].sort((a, b) => a.date.localeCompare(b.date));
+  type Sched = { id: number; title: string; start_date: string; end_date: string; gCode: number | null };
+  type Sem = { id: number; title: string; dateStart: string; dateEnd: string; churchname?: string; location?: string };
+  const [ev, church, sem] = await Promise.all([
+    db().from('events').select('id, title, starts, ends').lte('starts', toKey).or(`ends.gte.${fromKey},and(ends.is.null,starts.gte.${fromKey})`),
+    callFunction<{ list?: Sched[] }>('jbch', { path: '/ex/church_schedule.php', body: { chId: CHURCH_ID, act: 'list', start: fromKey, end: toKey, limit: 500 } }).catch(() => ({ list: [] })),
+    callFunction<Sem[] | { result?: Sem[] } | null>('jbch', { path: '/ex/sche_seminar.php', body: { start: fromKey, end: toKey, chId: CHURCH_ID } }).catch(() => []),
+  ]);
+  const semRows = Array.isArray(sem) ? sem : sem?.result ?? [];
+  return [
+    ...(ev.data ?? []).map((e) => ({ id: e.id, date: e.starts, endDate: e.ends ?? undefined, title: e.title, source: 'app' as const })),
+    ...(church.list ?? []).filter((x) => x.gCode === null || x.gCode === YOUTH_GCODE)
+      .map((x) => ({ date: x.start_date, endDate: x.end_date !== x.start_date ? x.end_date : undefined, title: x.title, source: 'church' as const })),
+    ...semRows.map((x) => ({ date: x.dateStart, endDate: x.dateEnd !== x.dateStart ? x.dateEnd : undefined, title: x.title, source: 'jbch' as const })),
+    ...exams,
+  ].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export async function addEvent(title: string, starts: string, ends?: string) {
+  if (!supabase) { mock.EVENTS.push({ date: starts, endDate: ends, title, source: 'app' }); return; }
+  const me = await uid();
+  check(await db().from('events').insert({ title, starts, ends: ends || null, created_by: me }), '일정 등록');
+}
+export async function deleteEvent(id: string) {
+  check(await db().from('events').delete().eq('id', id), '일정 삭제');
+}

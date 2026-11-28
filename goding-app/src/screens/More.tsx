@@ -12,7 +12,8 @@ export function More() {
     ['/more/badges', 'medal', '내 배지', '맥체인 · 공부 배지'],
     ['/more/name', 'tag', '앱 이름 정하기', '후보 제출 · 투표'],
     ['/more/suggest', 'bulb', '기능 건의', '이런 기능 있으면 좋겠어요'],
-    ['/more/calendar', 'calendar', '고등부 달력', '토요교제 · 주일 · 행사 · 시험 기간'],
+    ['/more/calendar', 'calendar', '고등부 달력', '고등부 · 교회 · 선교회 일정'],
+    ['/notifications', 'bell', '알림', '알림함과 휴대폰 알림 켜기'],
   ];
   if (u.role !== 'student') items.push(['/more/officer', 'users', '임원 게시판', '임원과 교사만 볼 수 있어요']);
   if (u.role === 'teacher' || u.role === 'admin') items.push(['/more/admin', 'shield', '관리자 홈', '승인 · 학생 현황 · 시상']);

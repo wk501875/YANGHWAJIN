@@ -1,7 +1,7 @@
 // Offline support for the app shell. Hashed build assets are cached on first use (they never change);
 // the page itself is fetched fresh when online and served from cache when offline.
 // API calls (Supabase) are never cached here; Bible text is cached by the app in localStorage.
-const CACHE = 'goding-v1';
+const CACHE = 'goding-v2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg'])).then(() => self.skipWaiting()));
@@ -32,4 +32,22 @@ self.addEventListener('fetch', (e) => {
       })),
     );
   }
+});
+
+// Web Push: show the notification, open the app at its link when tapped.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || '고등부', {
+    body: d.body || '', icon: './icon.svg', badge: './icon.svg', data: { link: d.link || '/' }, tag: d.link || undefined,
+  }));
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = new URL(`./#${e.notification.data?.link || '/'}`, self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) { if ('focus' in c) { c.navigate(target); return c.focus(); } }
+    return self.clients.openWindow(target);
+  }));
 });

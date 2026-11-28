@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CLASSES, SCORES, STUDENTS } from '../api/mock';
+import * as data from '../api/data';
+import { useRemote } from '../lib/useRemote';
 import { personOf, useApp, useDerived } from '../store/AppStore';
 import { dateKey, readingFor } from '../lib/mccheyne';
 import { fmt1, rank, studyScore, wordScore, wordScoreWithOneMore } from '../lib/scoring';
@@ -21,15 +22,19 @@ export function Home() {
   const chapters = readingFor(now);
   const doneIdx = s.readDone[dateKey(now)] ?? [];
   const next = chapters.findIndex((_, i) => !doneIdx.includes(i));
-  const myClass = SCORES.find((c) => c.classId === u.classId);
+  const { data: scores } = useRemote(data.classScores, []);
+  const { data: classNow } = useRemote(() => (u.classId ? data.classToday(u.classId) : Promise.resolve({ done: 0, members: 0 })), { done: 0, members: 0 }, [u.classId, doneToday]);
+  const { data: birthdays } = useRemote(data.birthdaysToday, []);
+  const { data: exams } = useRemote(data.examsThisWeek, []);
+  const { data: notices } = useRemote(() => data.live() ? data.listPosts('notice', personOf(u).userid) : Promise.resolve([]), []);
+  const myClass = scores.find((c) => c.classId === u.classId);
   const ranked = kind === 'word'
-    ? rank(SCORES, wordScore, (x) => x.participatingRead).map((x) => [x.classId, wordScore(x)] as const)
-    : rank(SCORES, studyScore, (x) => x.participatingStudy).map((x) => [x.classId, studyScore(x)] as const);
-  const members = CLASSES.find((c) => c.id === u.classId)?.members ?? 0;
-  const readToday = Math.min(members, 5);
+    ? rank(scores, wordScore, (x) => x.participatingRead).map((x) => [x.classId, wordScore(x)] as const)
+    : rank(scores, studyScore, (x) => x.participatingStudy).map((x) => [x.classId, studyScore(x)] as const);
+  const members = classNow.members;
+  const readToday = classNow.done;
   const nextBadge = READ_BADGES.find((n) => n > streak);
   const me = nameLabel(personOf(u));
-  const birthday = STUDENTS[3];
   // Save today's four readings for offline reading.
   useEffect(() => { prefetchReadings(chapters); }, [chapters[0].ref]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -98,6 +103,7 @@ export function Home() {
           <button aria-pressed={kind === 'word'} onClick={() => setKind('word')}>말씀왕</button>
           <button aria-pressed={kind === 'study'} onClick={() => setKind('study')}>열공왕</button>
         </div>
+        {ranked.length === 0 && <div className="small muted" style={{ padding: '8px 0' }}>이번 달 기록이 아직 없어요. 맥체인을 읽으면 순위가 생겨요.</div>}
         {ranked.map(([id, score], i) => (
           <div key={id} className={`rank-row ${id === u.classId ? 'mine' : ''}`}>
             <span className={`rank-no ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
@@ -115,16 +121,20 @@ export function Home() {
 
       <section className="card" style={{ padding: '6px 20px' }}>
         <Link to="/board" className="list-row">
-          <span style={{ flex: 1 }}><span className="tiny muted">공지</span><br /><span className="name">12월 겨울 수련회 신청 안내</span></span>
+          <span style={{ flex: 1, minWidth: 0 }}><span className="tiny muted">공지</span><br /><span className="name">{notices[0]?.title ?? (data.live() ? '새 공지가 없어요' : '12월 겨울 수련회 신청 안내')}</span></span>
           <Icon name="next" size={18} />
         </Link>
-        <Link to="/board?tab=prayer" className="list-row">
-          <span style={{ flex: 1 }}><span className="tiny muted">오늘 생일</span><br /><span className="name">{birthday.who.name}</span> <span className="name-sub">· {className(birthday.who.classId)}</span></span>
-          <Icon name="next" size={18} />
-        </Link>
-        <div className="list-row">
-          <span style={{ flex: 1 }}><span className="tiny muted">이번 주 시험</span><br /><span className="small">고1형제A 4명 · 고2자매A 3명 · 고3형제A 5명</span></span>
-        </div>
+        {birthdays.length > 0 && (
+          <Link to="/board?tab=prayer" className="list-row">
+            <span style={{ flex: 1 }}><span className="tiny muted">오늘 생일</span><br />{birthdays.map((b, k) => <span key={b.userid}>{k > 0 && ', '}<span className="name">{b.name}</span> <span className="name-sub">· {className(b.classId)}</span></span>)}</span>
+            <Icon name="next" size={18} />
+          </Link>
+        )}
+        {exams.length > 0 && (
+          <div className="list-row">
+            <span style={{ flex: 1 }}><span className="tiny muted">이번 주 시험</span><br /><span className="small">{exams.map((x) => `${className(x.classId)} ${x.n}명`).join(' · ')}</span></span>
+          </div>
+        )}
       </section>
     </main>
   );

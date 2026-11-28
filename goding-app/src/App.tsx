@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import type { Role } from './api/types';
 import { getMe, isMock, SessionExpired } from './api/jbch';
+import * as data from './api/data';
 import { STUDY_AWAY_GRACE_MS, useApp } from './store/AppStore';
 import { Icon } from './components/Icon';
 import { Login } from './screens/Login';
@@ -66,19 +67,22 @@ function DemoBar() {
 /** Refresh my profile from the server on start and when the app comes back to the foreground,
  * so approval or role changes made by a teacher show up without logging in again. */
 function useProfileSync() {
-  const { s, setUser, signOut } = useApp();
+  const { s, setUser, signOut, applyRecords, setClasses } = useApp();
   const signedIn = !!s.hash && !isMock;
   useEffect(() => {
     if (!signedIn) return;
     const sync = () => getMe(s.hash!).then((me) => setUser({
       username: me.username, sex: me.sex, avatar: me.avatar, birth: me.birth,
       role: (me.role as Role) ?? 'student', classId: me.class_id ?? null, approved: !!me.approved, title: me.title ?? undefined,
-    })).catch((e) => { if (e instanceof SessionExpired) signOut(); /* offline or server hiccup: keep the user signed in */ });
+    })).then(() => Promise.all([
+      data.listClasses().then(setClasses),
+      data.loadMyRecords().then((r) => r && applyRecords(r)),
+    ])).catch((e) => { if (e instanceof SessionExpired) signOut(); /* offline or server hiccup: keep the user signed in */ });
     sync();
     const onVis = () => document.visibilityState === 'visible' && sync();
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
-  }, [signedIn, s.hash, setUser, signOut]);
+  }, [signedIn, s.hash, setUser, signOut, applyRecords, setClasses]);
 }
 
 /** Keeps the study timer honest: a heartbeat while the app is on screen, and if the app was away
@@ -96,7 +100,8 @@ function useStudyGuard() {
       } else heartbeat();
     };
     check();
-    const id = window.setInterval(() => document.visibilityState === 'visible' && heartbeat(), 20000);
+    // Every minute on screen: keeps "지금 공부 중" fresh on the server (last_seen).
+    const id = window.setInterval(() => document.visibilityState === 'visible' && heartbeat(), 60000);
     const onVis = () => (document.visibilityState === 'visible' ? check() : heartbeat());
     document.addEventListener('visibilitychange', onVis);
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', onVis); };

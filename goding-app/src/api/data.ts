@@ -1,0 +1,432 @@
+// The app's data, one function per question the screens ask.
+// With Supabase configured every call reads/writes the database (row level security decides who may);
+// without it the same functions answer from the example data in ./mock.ts, so development still works.
+
+import type { AnonPrayer, BoardKind, ClassGroup, ClassScore, NameCandidate, Person, Post, Role, Suggestion } from './types';
+import * as mock from './mock';
+import { callFunction, supabase } from './supabase';
+
+const db = () => supabase!;
+
+// ---- example-data backend (no Supabase): an in-memory copy so every screen works the same way
+const M = {
+  posts: structuredClone(mock.POSTS) as Post[],
+  reacted: new Set<string>(),
+  anon: structuredClone(mock.ANON) as AnonPrayer[],
+  gyoje: [structuredClone(mock.PENDING_GYOJE)] as Post[],
+  suggestions: structuredClone(mock.SUGGESTIONS) as Suggestion[],
+  liked: new Set<string>(),
+  names: structuredClone(mock.NAMES) as NameCandidate[],
+  myVote: null as string | null,
+  members: [
+    { userid: 'p1', id: 'p1', loginId: 'newkid1', name: '서지안', classId: 'g1fA', role: 'student' as Role, approved: false, sex: '자매' },
+    { userid: 'p2', id: 'p2', loginId: 'newkid2', name: '문지호', classId: 'g3mA', role: 'student' as Role, approved: false, sex: '형제' },
+    ...Object.values(mock.PEOPLE).map((x) => ({ ...x, id: x.userid, loginId: x.userid, role: (x.role ?? 'student') as Role, approved: true, sex: ['minseo', 'yuna', 'haeun', 'seoyeon'].includes(x.userid) ? '자매' : '형제' })),
+  ],
+};
+const MOCK_ME: Person = { userid: 'demo', name: '나', classId: 'g1mB', role: 'student' };
+const nid = () => Math.random().toString(36).slice(2);
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+async function uid(): Promise<string> {
+  const { data } = await db().auth.getUser();
+  if (!data.user) throw new Error('다시 로그인해 주세요.');
+  return data.user.id;
+}
+
+function check<T>(r: { data: T | null; error: { message: string } | null }, what: string): T {
+  if (r.error) throw new Error(`${what}: ${r.error.message}`);
+  return r.data as T;
+}
+
+type ProfileRow = { id: string; name: string; class_id: string | null; role: Role; title: string | null };
+const person = (p: ProfileRow | null | undefined): Person =>
+  p ? { userid: p.id, name: p.name, classId: p.class_id ?? '', role: p.role, title: p.title ?? undefined } : { userid: '', name: '(알 수 없음)', classId: '' };
+const PROFILE = 'id, name, class_id, role, title';
+
+// ---------------------------------------------------------------- classes
+
+export async function listClasses(): Promise<ClassGroup[]> {
+  if (!supabase) return mock.CLASSES;
+  const classes = check(await db().from('classes').select('id, name, sex, sort').order('sort'), '분반 목록') as Array<{ id: string; name: string }>;
+  const { data: members } = await db().from('profiles').select('class_id, role, name, approved').eq('approved', true);
+  return classes.map((c) => {
+    const inClass = (members ?? []).filter((m) => m.class_id === c.id);
+    return {
+      id: c.id, name: c.name,
+      members: inClass.filter((m) => m.role === 'student' || m.role === 'officer').length,
+      teacher: inClass.find((m) => m.role === 'teacher')?.name ?? '',
+    };
+  });
+}
+
+// ---------------------------------------------------------------- my records (load once, write as they happen)
+
+export interface MyRecords {
+  readDone: Record<string, number[]>;
+  sharedOn: Record<string, true>;
+  highlights: Record<string, 'yellow' | 'mint' | 'blue'>;
+  exams: Array<{ start: string; end: string }>;
+  studyToday: { seconds: number; breaks: number };
+  totalHours: number;
+  totalBreaks: number;
+}
+
+export async function loadMyRecords(): Promise<MyRecords | null> {
+  if (!supabase) return null;
+  const me = await uid();
+  const since = `${new Date().getFullYear() - 1}-12-01`;
+  const [reads, shares, hl, exams, study] = await Promise.all([
+    db().from('reading_logs').select('day, chapter_idx').eq('user_id', me).gte('day', since),
+    db().from('shares').select('day').eq('user_id', me).gte('day', since),
+    db().from('highlights').select('verse_code, color').eq('user_id', me),
+    db().from('exam_periods').select('starts, ends').eq('user_id', me),
+    db().from('study_days').select('day, seconds, breaks').eq('user_id', me),
+  ]);
+  const readDone: Record<string, number[]> = {};
+  for (const r of reads.data ?? []) (readDone[r.day] ??= []).push(r.chapter_idx);
+  for (const k of Object.keys(readDone)) readDone[k].sort();
+  const studyRows = study.data ?? [];
+  const t = studyRows.find((r) => r.day === today());
+  return {
+    readDone,
+    sharedOn: Object.fromEntries((shares.data ?? []).map((r) => [r.day, true as const])),
+    highlights: Object.fromEntries((hl.data ?? []).map((r) => [r.verse_code, r.color])),
+    exams: (exams.data ?? []).map((e) => ({ start: e.starts, end: e.ends })),
+    studyToday: { seconds: t?.seconds ?? 0, breaks: t?.breaks ?? 0 },
+    totalHours: Math.round(studyRows.reduce((n, r) => n + r.seconds, 0) / 360) / 10,
+    totalBreaks: studyRows.reduce((n, r) => n + r.breaks, 0),
+  };
+}
+
+/** Fire-and-forget writes: the screen already updated; a failed write is reported once, not retried. */
+function background(p: PromiseLike<{ error: { message: string } | null }>, what: string) {
+  Promise.resolve(p).then((r) => { if (r.error) console.warn(what, r.error.message); }, (e) => console.warn(what, e));
+}
+
+export async function saveRead(day: string, idx: number) {
+  if (!supabase) return;
+  const me = await uid();
+  background(db().from('reading_logs').upsert({ user_id: me, day, chapter_idx: idx }, { ignoreDuplicates: true }), '읽기 저장');
+}
+export async function saveShare(day: string) {
+  if (!supabase) return;
+  const me = await uid();
+  background(db().from('shares').upsert({ user_id: me, day }, { ignoreDuplicates: true }), '공유 저장');
+}
+export async function saveHighlight(code: string, color: string | null) {
+  if (!supabase) return;
+  const me = await uid();
+  background(color
+    ? db().from('highlights').upsert({ user_id: me, verse_code: code, color })
+    : db().from('highlights').delete().eq('user_id', me).eq('verse_code', code), '형광펜 저장');
+}
+export async function saveStudyDay(day: string, seconds: number, breaks: number, runningSince: number | null) {
+  if (!supabase) return;
+  const me = await uid();
+  background(db().from('study_days').upsert({
+    user_id: me, day, seconds: Math.round(seconds), breaks,
+    running_since: runningSince ? new Date(runningSince).toISOString() : null,
+    last_seen: new Date().toISOString(),
+  }), '공부 시간 저장');
+}
+export async function saveExam(start: string, end: string, remove = false) {
+  if (!supabase) return;
+  const me = await uid();
+  background(remove
+    ? db().from('exam_periods').delete().eq('user_id', me).eq('starts', start).eq('ends', end)
+    : db().from('exam_periods').insert({ user_id: me, starts: start, ends: end }), '시험 기간 저장');
+}
+
+// ---------------------------------------------------------------- rankings & live
+
+export async function classScores(): Promise<ClassScore[]> {
+  if (!supabase) return mock.SCORES;
+  const rows = check(await db().from('class_scores').select('*'), '분반 점수') as Array<Record<string, number | string>>;
+  return rows.filter((r) => Number(r.members) > 0).map((r) => ({
+    classId: String(r.class_id), members: Number(r.members),
+    avgChapters: Math.round(Number(r.avg_chapters) * 10) / 10, avgShares: Math.round(Number(r.avg_shares) * 10) / 10,
+    avgStudyHours: Math.round(Number(r.avg_study_hours) * 10) / 10,
+    participatingRead: Number(r.participating_read), participatingStudy: Number(r.participating_study),
+  }));
+}
+
+export async function classToday(classId: string): Promise<{ done: number; members: number }> {
+  if (!supabase) { const m = mock.CLASSES.find((c) => c.id === classId)?.members ?? 0; return { done: Math.min(m, 5), members: m }; }
+  const rows = check(await db().from('today_reading').select('user_id, chapters').eq('class_id', classId), '오늘 읽기') as Array<{ chapters: number }>;
+  return { done: rows.filter((r) => r.chapters >= 4).length, members: rows.length };
+}
+
+export async function studyingNow(): Promise<Array<{ who: Person; minutes: number }>> {
+  if (!supabase) return mock.STUDYING_NOW;
+  const fresh = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  const rows = check(await db().from('study_days').select(`seconds, running_since, profiles!inner(${PROFILE})`)
+    .eq('day', today()).not('running_since', 'is', null).gte('last_seen', fresh), '공부 중') as unknown as Array<{ seconds: number; running_since: string; profiles: ProfileRow }>;
+  return rows.map((r) => ({ who: person(r.profiles), minutes: Math.round((r.seconds + (Date.now() - Date.parse(r.running_since)) / 1000) / 60) }))
+    .sort((a, b) => b.minutes - a.minutes);
+}
+
+export async function weeklyStudy(): Promise<Array<{ who: Person; hours: number }>> {
+  if (!supabase) return mock.WEEK_STUDY;
+  const rows = check(await db().from('weekly_study').select('*').order('hours', { ascending: false }).limit(20), '주간 공부') as Array<ProfileRow & { user_id: string; hours: number }>;
+  return rows.map((r) => ({ who: person({ ...r, id: r.user_id }), hours: Math.round(Number(r.hours) * 10) / 10 }));
+}
+
+export async function examsThisWeek(): Promise<Array<{ classId: string; n: number }>> {
+  if (!supabase) return [{ classId: 'g1mA', n: 4 }, { classId: 'g2fA', n: 3 }, { classId: 'g3mA', n: 5 }];
+  const d = new Date(); const mon = new Date(d); mon.setDate(d.getDate() - ((d.getDay() + 6) % 7)); const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  const k = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  const rows = check(await db().from('exam_periods').select(`user_id, profiles!inner(class_id)`).lte('starts', k(sun)).gte('ends', k(mon)), '시험 기간') as unknown as Array<{ user_id: string; profiles: { class_id: string | null } }>;
+  const by = new Map<string, Set<string>>();
+  for (const r of rows) if (r.profiles.class_id) (by.get(r.profiles.class_id) ?? by.set(r.profiles.class_id, new Set()).get(r.profiles.class_id)!).add(r.user_id);
+  return [...by.entries()].map(([classId, s]) => ({ classId, n: s.size }));
+}
+
+export async function birthdaysToday(): Promise<Person[]> {
+  if (!supabase) return [mock.PEOPLE.minseo];
+  const d = new Date(); const md = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const rows = check(await db().from('profiles').select(PROFILE).eq('birth_md', md).eq('approved', true), '생일') as ProfileRow[];
+  return rows.map(person);
+}
+
+// ---------------------------------------------------------------- members & approval (staff)
+
+export interface MemberRow extends Person { id: string; approved: boolean; sex: string; userid: string; loginId: string }
+
+export async function listMembers(): Promise<MemberRow[]> {
+  if (!supabase) return M.members.map((m) => ({ ...m }));
+  const rows = check(await db().from('profiles').select('id, userid, name, sex, class_id, role, title, approved').order('name'), '회원 목록') as Array<ProfileRow & { userid: string; sex: string; approved: boolean }>;
+  return rows.map((r) => ({ ...person(r), id: r.id, approved: r.approved, sex: r.sex, loginId: r.userid }));
+}
+export async function approveMember(id: string, classId: string) {
+  if (!supabase) { const m = M.members.find((x) => x.id === id); if (m) { m.approved = true; m.classId = classId; } return; }
+  const me = await uid();
+  check(await db().from('profiles').update({ approved: true, class_id: classId, approved_by: me }).eq('id', id), '승인');
+}
+export async function rejectMember(id: string) {
+  if (!supabase) { M.members = M.members.filter((x) => x.id !== id); return; }
+  check(await db().from('profiles').update({ approved: false, class_id: null }).eq('id', id), '거절');
+}
+export async function updateMember(id: string, patch: { role?: Role; class_id?: string | null; title?: string | null }) {
+  if (!supabase) { const m = M.members.find((x) => x.id === id); if (m) Object.assign(m, { role: patch.role ?? m.role, classId: patch.class_id === undefined ? m.classId : patch.class_id ?? '', title: patch.title ?? undefined }); return; }
+  check(await db().from('profiles').update(patch).eq('id', id), '회원 정보 변경');
+}
+
+// ---------------------------------------------------------------- board
+
+type PostRow = {
+  id: string; kind: BoardKind; title: string | null; body: string; photos: string[]; created_at: string;
+  gyoje_date: string | null; gyoje_word: string | null; gyoje_attendees: string[] | null; gyoje_prayers: Array<{ name: string; text: string }> | null;
+  gyoje_status: 'pending' | 'approved' | 'revise' | null; gyoje_note: string | null; jbch_post_uid: number | null;
+  prayer_source: string | null; prayer_for: string | null; answered: boolean; hidden: boolean;
+  author: ProfileRow; comments: Array<{ id: string; body: string; created_at: string; hidden: boolean; author: ProfileRow }>;
+  reactions: Array<{ user_id: string }>;
+};
+
+export interface BoardPost extends Post { mine: boolean; reacted: boolean; photoUrls: string[]; note?: string; jbchPosted?: boolean; prayerFor?: string }
+
+async function signed(paths: string[]): Promise<string[]> {
+  if (!paths.length) return [];
+  const { data } = await db().storage.from('photos').createSignedUrls(paths, 3600);
+  return (data ?? []).map((d) => d.signedUrl ?? '').filter(Boolean);
+}
+
+export async function listPosts(kind: BoardKind, meId: string): Promise<BoardPost[]> {
+  if (!supabase) return M.posts.filter((p) => p.kind === kind).map((p) => ({ ...p, mine: p.by.userid === meId || p.by.userid === MOCK_ME.userid, reacted: M.reacted.has(p.id), photoUrls: [], likes: p.likes + (M.reacted.has(p.id) ? 1 : 0), prayer: p.prayer && { ...p.prayer, count: p.prayer.count + (M.reacted.has(p.id) ? 1 : 0) } }));
+  const rows = check(await db().from('posts')
+    .select(`*, author:profiles!posts_author_fkey(${PROFILE}), comments(id, body, created_at, hidden, author:profiles!comments_author_fkey(${PROFILE})), reactions(user_id)`)
+    .eq('kind', kind).order('created_at', { ascending: false }).limit(50), '게시판') as unknown as PostRow[];
+  return Promise.all(rows.map(async (r) => ({
+    id: r.id, kind: r.kind, by: person(r.author), at: r.created_at, title: r.title ?? undefined, body: r.body,
+    photos: r.photos.length, photoUrls: await signed(r.photos), likes: r.reactions.length,
+    comments: r.comments.filter((c) => !c.hidden).sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((c) => ({ id: c.id, by: person(c.author), text: c.body, at: c.created_at })),
+    gyoje: r.gyoje_status ? { date: r.gyoje_date ?? '', word: r.gyoje_word ?? '', attend: r.gyoje_attendees?.length ?? 0, total: 0, status: r.gyoje_status } : undefined,
+    prayer: r.kind === 'prayer' ? { source: r.prayer_source ?? '직접 작성', count: r.reactions.length, answered: r.answered } : undefined,
+    prayerFor: r.prayer_for ?? undefined,
+    mine: r.author?.id === meId, reacted: r.reactions.some((x) => x.user_id === meId),
+    note: r.gyoje_note ?? undefined, jbchPosted: r.jbch_post_uid !== null,
+  })));
+}
+
+export async function createPost(kind: BoardKind, body: string, title?: string, photos: File[] = []) {
+  if (!supabase) { M.posts.unshift({ id: nid(), kind, by: MOCK_ME, at: new Date().toISOString(), title, body, photos: photos.length, likes: 0, comments: [], prayer: kind === 'prayer' ? { source: '직접 작성', count: 0, answered: false } : undefined }); return; }
+  const me = await uid();
+  const paths = await uploadPhotos(me, photos);
+  check(await db().from('posts').insert({ kind, author: me, body, title: title ?? null, photos: paths }), '글쓰기');
+}
+export async function deletePost(id: string) {
+  if (!supabase) { M.posts = M.posts.filter((p) => p.id !== id); return; }
+  check(await db().from('posts').delete().eq('id', id), '글 삭제'); }
+export async function editPost(id: string, body: string) {
+  if (!supabase) { const p = M.posts.find((x) => x.id === id); if (p) p.body = body; return; }
+  check(await db().from('posts').update({ body }).eq('id', id), '글 수정'); }
+export async function setAnswered(id: string, answered: boolean) {
+  if (!supabase) { const p = M.posts.find((x) => x.id === id); if (p?.prayer) p.prayer.answered = answered; return; }
+  check(await db().from('posts').update({ answered }).eq('id', id), '응답 표시'); }
+export async function toggleReaction(postId: string, on: boolean) {
+  if (!supabase) { if (on) M.reacted.add(postId); else M.reacted.delete(postId); return; }
+  const me = await uid();
+  check(on ? await db().from('reactions').insert({ post_id: postId, user_id: me }) : await db().from('reactions').delete().eq('post_id', postId).eq('user_id', me), '반응');
+}
+export async function addComment(postId: string, body: string) {
+  if (!supabase) { M.posts.find((p) => p.id === postId)?.comments.push({ id: nid(), by: MOCK_ME, text: body, at: new Date().toISOString() }); return; }
+  const me = await uid();
+  check(await db().from('comments').insert({ post_id: postId, author: me, body }), '댓글');
+}
+export async function deleteComment(id: string) {
+  if (!supabase) { for (const p of M.posts) p.comments = p.comments.filter((c) => c.id !== id); return; }
+  check(await db().from('comments').delete().eq('id', id), '댓글 삭제'); }
+export async function report(target: { postId?: string; commentId?: string }) {
+  if (!supabase) return;
+  const me = await uid();
+  check(await db().from('reports').insert({ reporter: me, post_id: target.postId ?? null, comment_id: target.commentId ?? null }), '신고');
+}
+export async function hidePost(id: string) {
+  if (!supabase) { M.posts = M.posts.filter((p) => p.id !== id); return; }
+  check(await db().from('posts').update({ hidden: true }).eq('id', id), '숨기기'); }
+
+async function uploadPhotos(me: string, files: File[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const f of files) {
+    const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const path = `${me}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    check(await db().storage.from('photos').upload(path, f, { contentType: f.type || 'image/jpeg' }), '사진 올리기');
+    out.push(path);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- anonymous prayers
+
+export async function listAnon(): Promise<AnonPrayer[]> {
+  if (!supabase) return M.anon.map((a) => ({ ...a }));
+  const rows = check(await db().from('anon_prayers').select(`id, body, reply, created_at, author:profiles!anon_prayers_author_fkey(${PROFILE})`).order('created_at', { ascending: false }), '익명 기도제목') as unknown as Array<{ id: string; body: string; reply: string | null; created_at: string; author: ProfileRow }>;
+  return rows.map((r) => ({ id: r.id, by: person(r.author), text: r.body, at: r.created_at, reply: r.reply ?? undefined }));
+}
+export async function addAnon(body: string) {
+  if (!supabase) { M.anon.unshift({ id: nid(), by: MOCK_ME, text: body, at: new Date().toISOString() }); return; }
+  const me = await uid(); check(await db().from('anon_prayers').insert({ author: me, body }), '익명 기도제목'); }
+export async function replyAnon(id: string, reply: string) {
+  if (!supabase) { const a = M.anon.find((x) => x.id === id); if (a) a.reply = reply; return; }
+  const me = await uid(); check(await db().from('anon_prayers').update({ reply, replied_by: me }).eq('id', id), '답장'); }
+
+// ---------------------------------------------------------------- 교제록
+
+export async function submitGyoje(g: { date: string; word: string; body: string; attendees: string[]; prayers: Array<{ name: string; text: string }>; photos: File[] }) {
+  if (!supabase) { M.gyoje.unshift({ id: nid(), kind: 'gyoje', by: MOCK_ME, at: new Date().toISOString(), title: `${g.date.slice(5).replace('-', '/')} 토요교제`, body: g.body, photos: g.photos.length, likes: 0, comments: [], gyoje: { date: g.date, word: g.word, attend: g.attendees.length, total: 0, status: 'pending' } }); return; }
+  const me = await uid();
+  const paths = await uploadPhotos(me, g.photos);
+  check(await db().from('posts').insert({
+    kind: 'gyoje', author: me, title: `${g.date.slice(5).replace('-', '/')} 토요교제`, body: g.body, photos: paths,
+    gyoje_date: g.date, gyoje_word: g.word, gyoje_attendees: g.attendees, gyoje_prayers: g.prayers.filter((p) => p.text.trim()), gyoje_status: 'pending',
+  }), '교제록 제출');
+}
+export async function pendingGyoje(): Promise<BoardPost[]> {
+  if (!supabase) return M.gyoje.filter((g) => g.gyoje?.status !== 'approved').map((g) => ({ ...g, mine: false, reacted: false, photoUrls: [] }));
+  const me = await uid();
+  return (await listPosts('gyoje', me)).filter((p) => p.gyoje?.status !== 'approved');
+}
+export async function approveGyoje(postId: string): Promise<{ jbchPosted: boolean }> {
+  if (!supabase) { const g = M.gyoje.find((x) => x.id === postId); if (g?.gyoje) { g.gyoje.status = 'approved'; M.posts.unshift(g); for (const p of mock.PENDING_PRAYERS) M.posts.unshift({ id: nid(), kind: 'prayer', by: p.who, at: g.at, body: p.text, likes: 0, comments: [], prayer: { source: `${g.gyoje.date.slice(5).replace('-', '/')} 토요교제`, count: 0, answered: false } }); } return { jbchPosted: false }; }
+  return callFunction('gyoje-approve', { postId });
+}
+export async function reviseGyoje(postId: string, note: string) {
+  if (!supabase) { const g = M.gyoje.find((x) => x.id === postId); if (g?.gyoje) g.gyoje.status = 'revise'; void note; return; }
+  check(await db().from('posts').update({ gyoje_status: 'revise', gyoje_note: note }).eq('id', postId), '수정 요청');
+}
+
+// ---------------------------------------------------------------- suggestions, names, awards
+
+export async function listSuggestions(meId: string): Promise<Array<Suggestion & { liked: boolean; mine: boolean }>> {
+  if (!supabase) return M.suggestions.map((s) => ({ ...s, likes: s.likes + (M.liked.has(s.id) ? 1 : 0), liked: M.liked.has(s.id), mine: s.by.userid === MOCK_ME.userid }));
+  const rows = check(await db().from('suggestions').select(`id, title, status, reason, author:profiles!suggestions_author_fkey(${PROFILE}), suggestion_likes(user_id)`).order('created_at', { ascending: false }), '건의') as unknown as Array<{ id: string; title: string; status: Suggestion['status']; reason: string | null; author: ProfileRow; suggestion_likes: Array<{ user_id: string }> }>;
+  return rows.map((r) => ({ id: r.id, title: r.title, status: r.status, reason: r.reason ?? undefined, by: person(r.author), likes: r.suggestion_likes.length,
+    liked: r.suggestion_likes.some((l) => l.user_id === meId), mine: r.author?.id === meId }));
+}
+export async function addSuggestion(title: string) {
+  if (!supabase) { M.suggestions.unshift({ id: nid(), title, by: MOCK_ME, status: 'new', likes: 0 }); return; }
+  const me = await uid(); check(await db().from('suggestions').insert({ author: me, title }), '건의'); }
+export async function likeSuggestion(id: string, on: boolean) {
+  if (!supabase) { if (on) M.liked.add(id); else M.liked.delete(id); return; }
+  const me = await uid();
+  check(on ? await db().from('suggestion_likes').insert({ suggestion_id: id, user_id: me }) : await db().from('suggestion_likes').delete().eq('suggestion_id', id).eq('user_id', me), '공감');
+}
+export async function setSuggestionStatus(id: string, status: Suggestion['status'], reason?: string) {
+  if (!supabase) { const x = M.suggestions.find((y) => y.id === id); if (x) { x.status = status; x.reason = reason; } return; }
+  check(await db().from('suggestions').update({ status, reason: reason ?? null }).eq('id', id), '상태 변경');
+}
+
+export async function listNames(meId: string): Promise<{ names: Array<NameCandidate & { mine: boolean }>; myVote: string | null }> {
+  if (!supabase) return { names: M.names.map((n) => ({ ...n, votes: n.votes + (M.myVote === n.id ? 1 : 0), mine: n.by.userid === MOCK_ME.userid })), myVote: M.myVote };
+  const [cands, votes] = await Promise.all([
+    db().from('name_candidates').select(`id, name, why, finalist, author:profiles!name_candidates_author_fkey(${PROFILE})`).order('created_at'),
+    db().from('name_votes').select('user_id, candidate_id'),
+  ]);
+  const vs = votes.data ?? [];
+  const rows = (cands.data ?? []) as unknown as Array<{ id: string; name: string; why: string | null; author: ProfileRow }>;
+  return {
+    names: rows.map((r) => ({ id: r.id, name: r.name, why: r.why ?? '', by: person(r.author), votes: vs.filter((v) => v.candidate_id === r.id).length, mine: r.author?.id === meId })),
+    myVote: vs.find((v) => v.user_id === meId)?.candidate_id ?? null,
+  };
+}
+export async function addName(name: string, why: string) {
+  if (!supabase) { M.names.push({ id: nid(), name, why, by: MOCK_ME, votes: 0 }); return; }
+  const me = await uid(); check(await db().from('name_candidates').insert({ author: me, name, why }), '이름 후보'); }
+export async function vote(candidateId: string | null) {
+  if (!supabase) { M.myVote = candidateId; return; }
+  const me = await uid();
+  check(candidateId ? await db().from('name_votes').upsert({ user_id: me, candidate_id: candidateId }) : await db().from('name_votes').delete().eq('user_id', me), '투표');
+}
+
+export async function announceAwards(month: string, word: { classId: string; score: number }, study: { classId: string; score: number }) {
+  if (!supabase) return;
+  const me = await uid();
+  const at = new Date().toISOString();
+  check(await db().from('awards').upsert([
+    { month, category: 'word', class_id: word.classId, score: word.score, announced_by: me, announced_at: at },
+    { month, category: 'study', class_id: study.classId, score: study.score, announced_by: me, announced_at: at },
+  ]), '시상 발표');
+}
+
+export const live = () => !!supabase;
+
+// ---------------------------------------------------------------- student status (staff)
+
+export interface StudentStatus { who: Person; chapters: number; hours: number; saturdays: number; saturdayTotal: number; missedTwo: boolean }
+
+export async function studentStatus(): Promise<StudentStatus[]> {
+  if (!supabase) {
+    const twoMissed = (a: number[]) => a.some((v, i) => i > 0 && v === 0 && a[i - 1] === 0);
+    return mock.STUDENTS.map((r) => ({ who: r.who, chapters: r.chapters, hours: r.hours, saturdays: r.saturday.filter(Boolean).length, saturdayTotal: 4, missedTwo: twoMissed(r.saturday) || twoMissed(r.sunday) }));
+  }
+  const d = new Date();
+  const start = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+  const [people, reads, study, gyoje] = await Promise.all([
+    db().from('profiles').select(PROFILE + ', approved').eq('approved', true).in('role', ['student', 'officer']).order('class_id'),
+    db().from('reading_logs').select('user_id').gte('day', start),
+    db().from('study_days').select('user_id, seconds').gte('day', start),
+    db().from('posts').select('gyoje_date, gyoje_attendees').eq('kind', 'gyoje').eq('gyoje_status', 'approved').order('gyoje_date', { ascending: false }).limit(12),
+  ]);
+  const sats = (gyoje.data ?? []) as Array<{ gyoje_date: string; gyoje_attendees: string[] | null }>;
+  const monthSats = sats.filter((g) => g.gyoje_date >= start);
+  return ((people.data ?? []) as unknown as ProfileRow[]).map((p) => {
+    const attended = sats.map((g) => (g.gyoje_attendees ?? []).includes(p.id));
+    return {
+      who: person(p),
+      chapters: (reads.data ?? []).filter((r) => r.user_id === p.id).length,
+      hours: Math.round((study.data ?? []).filter((r) => r.user_id === p.id).reduce((n, r) => n + r.seconds, 0) / 360) / 10,
+      saturdays: monthSats.filter((g) => (g.gyoje_attendees ?? []).includes(p.id)).length,
+      saturdayTotal: monthSats.length,
+      missedTwo: attended.length >= 2 && !attended[0] && !attended[1], // 최근 토요교제 2번 연속 불참 (주일 출석은 시트 연동 후)
+    };
+  });
+}
+
+export async function deleteSuggestion(id: string) {
+  if (!supabase) { M.suggestions = M.suggestions.filter((x) => x.id !== id); return; }
+  check(await db().from('suggestions').delete().eq('id', id), '건의 삭제');
+}

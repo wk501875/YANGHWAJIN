@@ -2,9 +2,11 @@
 // the server phase replaces these mutations with API calls without changing the screens.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { AnonPrayer, AppUser, NameCandidate, Person, Post, Role, Suggestion } from '../api/types';
-import * as mock from '../api/mock';
+import type { AppUser, Person, Role } from '../api/types';
 import { logout } from '../api/jbch';
+import * as data from '../api/data';
+import type { ClassGroup } from '../api/types';
+import { setClassList } from '../components/ui';
 import { dateKey } from '../lib/mccheyne';
 
 export const STUDY_BLOCK_SEC = 60 * 60; // 1시간마다 쉬는 시간
@@ -17,22 +19,13 @@ interface State {
   readDone: Record<string, number[]>; // dateKey → done chapter indexes (0..3)
   startedOn: string | null; // first day this user used the app (밀린 읽기 counts from here)
   readerSize: number; // 성경 글자 크기 px
+  classes: ClassGroup[];
   installDismissed: boolean;
   streakBase: number; // days before the first local record
   sharedOn: Record<string, true>;
   highlights: Record<string, 'yellow' | 'mint' | 'blue'>;
-  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number; lastSeen?: number; resumePending?: boolean };
+  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number; lastSeen?: number; resumePending?: boolean; breaksToday?: number };
   exams: Array<{ start: string; end: string }>;
-  liked: Record<string, true>;
-  prayed: Record<string, true>;
-  posts: Post[];
-  pendingGyoje: Post | null;
-  anon: AnonPrayer[];
-  suggestions: Suggestion[];
-  suggestionLikes: Record<string, true>;
-  names: NameCandidate[];
-  myVote: string | null;
-  myNames: number;
 }
 
 const KEY = 'goding-app/v1';
@@ -45,22 +38,13 @@ function initial(): State {
     readDone: {},
     startedOn: null,
     readerSize: 18,
+    classes: [],
     installDismissed: false,
     streakBase: 0,
     sharedOn: {},
     highlights: {},
     study: { todayKey: today(), todaySec: 0, runningSince: null, blockStart: 0, breaks: 0, totalHours: 0 },
     exams: [],
-    liked: {},
-    prayed: {},
-    posts: mock.POSTS,
-    pendingGyoje: mock.PENDING_GYOJE,
-    anon: mock.ANON,
-    suggestions: mock.SUGGESTIONS,
-    suggestionLikes: {},
-    names: mock.NAMES,
-    myVote: null,
-    myNames: 0,
   };
 }
 
@@ -75,7 +59,7 @@ function load(): State {
 }
 
 export function personOf(u: AppUser): Person {
-  return { userid: u.userid, name: u.username, classId: u.classId ?? '', role: u.role, title: u.title };
+  return { userid: u.id ?? u.userid, name: u.username, classId: u.classId ?? '', role: u.role, title: u.title };
 }
 
 function useStoreValue() {
@@ -87,9 +71,20 @@ function useStoreValue() {
     try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage blocked: keep in memory */ }
   }, [s]);
 
+  // Mirror the study timer to the server whenever it starts, stops or counts a break.
+  const studySig = `${s.study.runningSince ?? 0}|${Math.round(s.study.todaySec)}|${s.study.breaksToday ?? 0}|${s.study.lastSeen ?? 0}`;
+  useEffect(() => {
+    if (!s.hash || !s.user?.approved) return;
+    void data.saveStudyDay(s.study.todayKey, s.study.todaySec, s.study.breaksToday ?? 0, s.study.runningSince);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studySig]);
+
+  // Class names for every screen.
+  useEffect(() => { setClassList(s.classes); }, [s.classes]);
+
   // Roll the study day over at midnight.
   useEffect(() => {
-    if (s.study.todayKey !== today()) setS((p) => ({ ...p, study: { ...p.study, todayKey: today(), todaySec: 0 } }));
+    if (s.study.todayKey !== today()) setS((p) => ({ ...p, study: { ...p.study, todayKey: today(), todaySec: 0, breaksToday: 0 } }));
   }, [s.study.todayKey]);
 
   const toast = useCallback((m: string) => {
@@ -119,18 +114,21 @@ function useStoreValue() {
         const k = day ?? today();
         const done = new Set(p.readDone[k] ?? []);
         done.add(idx);
+        void data.saveRead(k, idx);
         return { readDone: { ...p.readDone, [k]: [...done].sort() } };
       });
     },
     share() {
       let first = false;
       update((p) => { first = !p.sharedOn[today()]; return { sharedOn: { ...p.sharedOn, [today()]: true } }; });
+      void data.saveShare(today());
       return first;
     },
     highlight(code: string, color: 'yellow' | 'mint' | 'blue' | null) {
       update((p) => {
         const h = { ...p.highlights };
         if (color) h[code] = color; else delete h[code];
+        void data.saveHighlight(code, color);
         return { highlights: h };
       });
     },
@@ -150,50 +148,23 @@ function useStoreValue() {
     /** Called every few seconds while the timer runs and the app is on screen. */
     heartbeat() { update((p) => (p.study.runningSince ? { study: { ...p.study, lastSeen: Date.now() } } : {})); },
     takeBreakBible() {
-      update((p) => ({ study: { ...p.study, breaks: p.study.breaks + 1, blockStart: 0, runningSince: null, resumePending: true } }));
+      update((p) => ({ study: { ...p.study, breaks: p.study.breaks + 1, breaksToday: (p.study.breaksToday ?? 0) + 1, blockStart: 0, runningSince: null, resumePending: true } }));
     },
     resumeStudy() { update((p) => ({ study: { ...p.study, runningSince: Date.now(), lastSeen: Date.now(), resumePending: false } })); },
     dismissResume() { update((p) => ({ study: { ...p.study, resumePending: false } })); },
-    addExam(start: string, end: string) { update((p) => ({ exams: [...p.exams, { start, end }] })); },
+    addExam(start: string, end: string) { update((p) => ({ exams: [...p.exams, { start, end }] })); void data.saveExam(start, end); },
     setReaderSize(px: number) { update(() => ({ readerSize: Math.min(24, Math.max(15, px)) })); },
     dismissInstall() { update(() => ({ installDismissed: true })); },
-    removeExam(start: string, end: string) { update((p) => ({ exams: p.exams.filter((e) => !(e.start === start && e.end === end)) })); },
+    removeExam(start: string, end: string) { update((p) => ({ exams: p.exams.filter((e) => !(e.start === start && e.end === end)) })); void data.saveExam(start, end, true); },
+    setClasses(classes: ClassGroup[]) { setClassList(classes); update(() => ({ classes })); },
+    /** Server records replace the local copy (the server is the source of truth once signed in). */
+    applyRecords(r: data.MyRecords) {
+      update((p) => ({
+        readDone: r.readDone, sharedOn: r.sharedOn, highlights: r.highlights, exams: r.exams,
+        study: { ...p.study, todayKey: today(), todaySec: Math.max(r.studyToday.seconds, p.study.todayKey === today() ? p.study.todaySec : 0), breaks: r.totalBreaks, breaksToday: r.studyToday.breaks, totalHours: r.totalHours },
+      }));
+    },
 
-    toggleLike(id: string) { update((p) => { const l = { ...p.liked }; if (l[id]) delete l[id]; else l[id] = true; return { liked: l }; }); },
-    togglePray(id: string) { update((p) => { const l = { ...p.prayed }; if (l[id]) delete l[id]; else l[id] = true; return { prayed: l }; }); },
-    addComment(postId: string, by: Person, text: string) {
-      update((p) => ({ posts: p.posts.map((x) => x.id === postId ? { ...x, comments: [...x.comments, { id: crypto.randomUUID(), by, text, at: new Date().toISOString() }] } : x) }));
-    },
-    addPrayer(by: Person, text: string) {
-      update((p) => ({ posts: [{ id: crypto.randomUUID(), kind: 'prayer', by, at: new Date().toISOString(), body: text, likes: 0, comments: [], prayer: { source: '직접 작성', count: 0, answered: false } }, ...p.posts] }));
-    },
-    addAnon(by: Person, text: string) { update((p) => ({ anon: [...p.anon, { id: crypto.randomUUID(), by, text, at: new Date().toISOString() }] })); },
-    replyAnon(id: string, reply: string) { update((p) => ({ anon: p.anon.map((a) => a.id === id ? { ...a, reply } : a) })); },
-    markAnswered(id: string) { update((p) => ({ posts: p.posts.map((x) => x.id === id && x.prayer ? { ...x, prayer: { ...x.prayer, answered: !x.prayer.answered } } : x) })); },
-
-    submitGyoje(post: Post) { update(() => ({ pendingGyoje: post })); },
-    approveGyoje() {
-      update((p) => {
-        if (!p.pendingGyoje) return {};
-        const g = p.pendingGyoje;
-        const prayers: Post[] = mock.PENDING_PRAYERS.map((x) => ({
-          id: crypto.randomUUID(), kind: 'prayer', by: x.who, at: g.at, body: x.text, likes: 0, comments: [],
-          prayer: { source: `${g.gyoje!.date.slice(5).replace('-', '/')} 토요교제`, count: 0, answered: false },
-        }));
-        return { pendingGyoje: null, posts: [{ ...g, gyoje: { ...g.gyoje!, status: 'approved' } }, ...prayers, ...p.posts] };
-      });
-    },
-    reviseGyoje() { update((p) => ({ pendingGyoje: p.pendingGyoje ? { ...p.pendingGyoje, gyoje: { ...p.pendingGyoje.gyoje!, status: 'revise' } } : null })); },
-
-    addSuggestion(by: Person, title: string) { update((p) => ({ suggestions: [{ id: crypto.randomUUID(), title, by, status: 'new', likes: 0 }, ...p.suggestions] })); },
-    likeSuggestion(id: string) { update((p) => { const l = { ...p.suggestionLikes }; if (l[id]) delete l[id]; else l[id] = true; return { suggestionLikes: l }; }); },
-    setSuggestionStatus(id: string, status: Suggestion['status'], reason?: string) {
-      update((p) => ({ suggestions: p.suggestions.map((x) => x.id === id ? { ...x, status, reason } : x) }));
-    },
-    addName(by: Person, name: string, why: string) {
-      update((p) => ({ names: [...p.names, { id: crypto.randomUUID(), name, why, by, votes: 0 }], myNames: p.myNames + 1 }));
-    },
-    vote(id: string) { update((p) => ({ myVote: p.myVote === id ? null : id })); },
   }), [update]);
 
   return { s, ...actions, toast, toastMsg };

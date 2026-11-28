@@ -1,10 +1,14 @@
 import { useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Person } from '../api/types';
+import type { ClassGroup, Person } from '../api/types';
 import { CLASSES } from '../api/mock';
 import { Icon } from './Icon';
 
-export const className = (id: string | null | undefined) => CLASSES.find((c) => c.id === id)?.name ?? '';
+let CLASS_LIST: ClassGroup[] = CLASSES;
+/** The store calls this whenever the class list loads, so names render everywhere. */
+export function setClassList(list: ClassGroup[]) { if (list.length) CLASS_LIST = list; }
+export const classList = () => CLASS_LIST;
+export const className = (id: string | null | undefined) => CLASS_LIST.find((c) => c.id === id)?.name ?? '';
 
 export function Avatar({ name, src, size = 40 }: { name: string; src?: string; size?: number }) {
   return (

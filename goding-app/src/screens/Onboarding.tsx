@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { CLASSES } from '../api/mock';
 import { isMock } from '../api/jbch';
 import { supabase } from '../api/supabase';
 import { useApp } from '../store/AppStore';
-import { Avatar } from '../components/ui';
+import { Avatar, classList } from '../components/ui';
 
 export function Onboarding() {
   const { s, setUser, signOut } = useApp();
@@ -19,7 +18,7 @@ export function Onboarding() {
           <Avatar name={u.username} src={u.avatar} size={72} />
           <h1 className="title">선생님 승인을 기다리고 있어요</h1>
           <p className="muted small" style={{ margin: 0 }}>
-            {u.username} · {CLASSES.find((c) => c.id === u.classId)?.name}<br />
+            {u.username} · {classList().find((c) => c.id === u.classId)?.name}<br />
             선생님이 승인하면 알림으로 알려 드릴게요.
           </p>
           {isMock && <button className="btn" onClick={() => setUser({ approved: true })}>개발 모드: 바로 승인</button>}
@@ -40,7 +39,7 @@ export function Onboarding() {
       <section className="card stack">
         <h3 style={{ margin: 0, fontSize: 15 }}>내 분반을 골라 주세요</h3>
         <div className="grid2">
-          {CLASSES.filter((c) => c.name.includes(u.sex)).map((c) => (
+          {(s.classes.length ? s.classes : classList()).filter((c) => c.name.includes(u.sex)).map((c) => (
             <button key={c.id} className="chip" aria-pressed={classId === c.id} onClick={() => setClassId(c.id)} style={{ padding: '14px 12px', borderRadius: 16 }}>
               {c.name}
             </button>

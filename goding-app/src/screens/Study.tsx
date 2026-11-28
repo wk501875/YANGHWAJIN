@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SCORES, STUDYING_NOW, WEEK_STUDY } from '../api/mock';
+import * as data from '../api/data';
+import { useRemote } from '../lib/useRemote';
 import { personOf, STUDY_BLOCK_SEC, useApp, useDerived } from '../store/AppStore';
 import { readingFor } from '../lib/mccheyne';
 import { fmt1, rank, studyScore } from '../lib/scoring';
@@ -39,6 +40,10 @@ export function Study() {
   }, [running, blockSec, breakOpen, pauseStudy]);
 
   const me = personOf(s.user!);
+  const { data: live } = useRemote(data.studyingNow, [], [running]);
+  const { data: week } = useRemote(data.weeklyStudy, [], [running]);
+  const { data: scores } = useRemote(data.classScores, []);
+  const others = live.filter((x) => x.who.userid !== me.userid);
   const verse = readingFor(new Date())[3];
 
   return (
@@ -62,9 +67,9 @@ export function Study() {
       </section>
 
       <section className="card">
-        <div className="card-head"><h3><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--good)', marginRight: 8 }} />지금 공부 중 {STUDYING_NOW.length + (running ? 1 : 0)}명</h3></div>
+        <div className="card-head"><h3><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--good)', marginRight: 8 }} />지금 공부 중 {others.length + (running ? 1 : 0)}명</h3></div>
         {running && <div className="list-row"><NameTag p={me} size={34} /><span className="num muted small" style={{ marginLeft: 'auto' }}>{Math.floor(studySec / 60)}분</span></div>}
-        {STUDYING_NOW.map(({ who, minutes }) => (
+        {others.map(({ who, minutes }) => (
           <div key={who.userid} className="list-row"><NameTag p={who} size={34} /><span className="num muted small" style={{ marginLeft: 'auto' }}>{Math.floor(minutes / 60)}:{String(minutes % 60).padStart(2, '0')}</span></div>
         ))}
       </section>
@@ -77,12 +82,12 @@ export function Study() {
         </div>
         <div>
           {tab === 'person'
-            ? WEEK_STUDY.map(({ who, hours }, i) => (
+            ? week.map(({ who, hours }, i) => (
               <div key={who.userid} className="list-row">
                 <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--faint)' }}>{i + 1}</span>
                 <NameTag p={who} size={32} /><span className="num" style={{ marginLeft: 'auto' }}>{hours}시간</span>
               </div>))
-            : rank(SCORES, studyScore, (x) => x.participatingStudy).map((c, i) => (
+            : rank(scores, studyScore, (x) => x.participatingStudy).map((c, i) => (
               <div key={c.classId} className="list-row" style={{ fontWeight: c.classId === s.user!.classId ? 700 : 400 }}>
                 <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--faint)' }}>{i + 1}</span>
                 <span style={{ flex: 1 }}>{className(c.classId)}</span>

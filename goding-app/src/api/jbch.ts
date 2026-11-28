@@ -1,0 +1,56 @@
+// 깨사모(선교회) API, as the app sees it.
+//
+// The tokenId must never reach the browser, so the app never calls https://api.jbch.org directly:
+// - login goes through the Supabase `login` function (returns a Supabase session),
+// - public read-only endpoints (토브성경, 일정, 주암송) go through the `jbch` proxy function,
+// - 교제록 posting happens server-side in `gyoje-approve`.
+// Without Supabase settings the app runs on the example data in ./mock.ts.
+
+import type { Member, Verse } from './types';
+import * as mock from './mock';
+import { callFunction, supabase } from './supabase';
+
+export const isMock = !supabase;
+
+const device = () => (/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Web');
+
+/** 깨사모 아이디로 로그인. Returns an opaque session marker for the store. */
+export async function login(userid: string, password: string): Promise<string> {
+  if (!supabase) return mock.login(userid, password);
+  const r = await callFunction<{ status: string; session: { access_token: string; refresh_token: string } }>('login', { userid, password, device: device() });
+  const { error } = await supabase.auth.setSession(r.session);
+  if (error) throw new Error('로그인 세션을 만들지 못했어요.');
+  return 'supabase';
+}
+
+export async function logout(): Promise<void> {
+  await supabase?.auth.signOut();
+}
+
+/** My profile (filled by the login function from 깨사모 회원정보). */
+export async function getMe(hash: string): Promise<Member & { role?: string; class_id?: string | null; approved?: boolean; title?: string | null }> {
+  if (!supabase) return mock.me(hash);
+  const { data: u } = await supabase.auth.getUser();
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', u.user?.id ?? '').single();
+  if (error || !data) throw new Error('회원 정보를 불러오지 못했어요. 다시 로그인해 주세요.');
+  return {
+    userid: data.userid, username: data.name, sex: data.sex, chid: data.church_id ?? '', churchname: '일산',
+    birth: data.birth_md ? `2000-${data.birth_md}` : undefined, avatar: data.avatar ?? undefined,
+    role: data.role, class_id: data.class_id, approved: data.approved, title: data.title,
+  };
+}
+
+async function proxy<T>(path: string, body: Record<string, unknown>): Promise<T> {
+  return callFunction<T>('jbch', { path, body });
+}
+
+/** 31. 토브성경 — one chapter. bCode/eCode are the first/last verse codes (책2+장3+절3), e.g. 19145001~19145999. */
+export async function getChapter(book: number, chapter: number): Promise<Verse[]> {
+  if (!supabase) return mock.chapter(book, chapter);
+  const r = await proxy<{ status?: string; result?: Array<{ code: string; paragraph: number | string; sentence: string }> } | Array<{ code: string; paragraph: number | string; sentence: string }>>(
+    '/in/load_bible.php',
+    { bCode: `${String(book).padStart(2, '0')}${String(chapter).padStart(3, '0')}001`, eCode: `${String(book).padStart(2, '0')}${String(chapter).padStart(3, '0')}999`, langCode: 'kor' },
+  );
+  const rows = Array.isArray(r) ? r : r.result ?? [];
+  return rows.map((v) => ({ code: String(v.code), paragraph: Number(v.paragraph), sentence: v.sentence }));
+}

@@ -1,0 +1,11 @@
+# Supabase CLI config (supabase link --project-ref <ref> fills the rest)
+project_id = "goding-app"
+
+[functions.jbch]
+verify_jwt = false   # public, read-only endpoints only (see allowlist in the function)
+
+[functions.login]
+verify_jwt = false   # this is how a session is obtained
+
+[functions.gyoje-approve]
+verify_jwt = true

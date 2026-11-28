@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AnonPrayer, AppUser, NameCandidate, Person, Post, Role, Suggestion } from '../api/types';
 import * as mock from '../api/mock';
+import { logout } from '../api/jbch';
 import { dateKey } from '../lib/mccheyne';
 
 export const STUDY_BLOCK_SEC = 60 * 60; // 1시간마다 쉬는 시간
@@ -94,7 +95,7 @@ function useStoreValue() {
 
   const actions = useMemo(() => ({
     signIn(hash: string, user: AppUser) { update(() => ({ hash, user })); },
-    signOut() { setS(initial()); },
+    signOut() { void logout(); setS(initial()); },
     setUser(patch: Partial<AppUser>) { update((p) => ({ user: p.user ? { ...p.user, ...patch } : p.user })); },
     demoRole(role: Role) {
       const titles: Partial<Record<Role, Partial<AppUser>>> = {

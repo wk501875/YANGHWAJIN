@@ -18,24 +18,53 @@ npm run build      # dist/ 에 정적 파일 생성
 | 폴더 | 내용 |
 | --- | --- |
 | `src/screens` | 화면 (홈, 성경, 리더, 공부, 게시판, 교제록 쓰기, 더보기, 배지, 앱 이름, 건의, 달력, 임원 게시판, 관리자) |
-| `src/api/jbch.ts` | 깨사모(선교회) API 클라이언트. 로그인, 회원정보, 토브성경, 게시판 글쓰기·첨부 |
+| `src/api/jbch.ts` | 앱에서 쓰는 깨사모 기능 (로그인, 회원정보, 토브성경). 실제 호출은 Supabase 함수를 거침 |
+| `src/api/supabase.ts` | Supabase 연결 (설정이 없으면 예시 데이터로 동작) |
 | `src/api/mock.ts` | 예시 데이터 (가상의 이름) |
 | `src/store/AppStore.tsx` | 앱 상태. 지금은 브라우저에 저장, 서버 단계에서 API 호출로 바뀜 |
 | `src/lib/scoring.ts` | 말씀왕·열공왕 점수 계산 |
 | `src/lib/mccheyne.ts` | 맥체인 읽기표 (전체 365일 데이터는 아직 예시) |
 | `src/lib/share.ts` | 말씀 카드 이미지 만들기, 카톡 공유(휴대폰 공유 메뉴), 복사 |
 
-## 다음 단계 (서버)
+## 서버 (Supabase)
 
-1. **API 키 발급** (apps.jbch.org › API키발급) + **로그인 API 사용 승인** 요청 (매뉴얼: 쪽지로 문의).
-2. **프록시 서버**: tokenId를 숨기고 `api.jbch.org`로 전달. (Cloudflare Workers / Supabase Edge Functions 등)
-3. **DB**: 분반, 승인, 읽기·공부 기록, 게시글, 기도제목, 건의, 투표, 시상.
-4. **구글 시트 연동**: 주일 출석 읽기, 토요교제 참석 쓰기, 새 달 탭 자동 생성 (서비스 계정).
-5. **웹 푸시 알림**, **맥체인 365일 데이터**, **공식 카카오 공유**(카카오 개발자 앱 키).
+`supabase/` 폴더에 서버 코드가 있습니다.
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `migrations/0001_init.sql` | 테이블, 분반 점수 뷰(`class_scores`), 역할별 접근 권한(RLS), 사진 저장소 |
+| `functions/login` | 깨사모 로그인 → 회원정보 → 앱 계정·세션. 비밀번호는 저장하지 않고, 교제록 게시용 hash만 서버에 보관 |
+| `functions/jbch` | 토큰 없이 쓰는 읽기 전용 API 프록시 (토브성경, 교회 일정, 주암송, 집회 일정 등) |
+| `functions/gyoje-approve` | 교사 승인 → 기도제목 생성 → 깨사모 중고등부 게시판에 임원 이름으로 게시 |
+
+### 처음 한 번 설정
+
+1. Supabase 프로젝트 만들기 (지역: Seoul)
+2. Edge Functions Secrets
+   - `JBCH_DEV_NAME`, `JBCH_TOKEN`: API키발급에서 받은 값
+   - `ALLOWED_CHURCH_ID`: 일산교회 chId (`/ex/church.php`로 확인, 비우면 모든 교회 허용)
+   - `JBCH_GYOJE_BOARD_ID`: 일산교회 교회학교게시판(중고등부) ID (`/in/load_category_board.php`로 확인)
+3. 배포
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <프로젝트 ref>
+   npx supabase db push
+   npx supabase functions deploy jbch login gyoje-approve
+   ```
+4. 웹앱 `.env`에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` 넣고 `npm run build`
+5. 분반(`classes`)을 넣고, 주임 계정의 `role`을 `admin`, `approved`를 `true`로 바꾸기 (첫 로그인 후 Supabase 화면에서)
+
+### 남은 일
+
+- 화면 데이터를 예시 데이터 → Supabase 테이블로 바꾸기 (게시판, 기록, 순위, 투표 등)
+- 구글 시트 연동 (주일 출석 읽기, 토요교제 쓰기, 새 달 탭) — 서비스 계정
+- 웹 푸시 알림, 맥체인 365일 데이터, 공식 카카오 공유
+- 토브성경 `eCode` 형식 확인 (실제 토큰으로)
 
 ## 깨사모 API 메모
 
 - 모든 요청: `dev_name`, `tokenId` (서버에서만 붙임). 회원 기능은 로그인 `hash` 필요.
+- 로그인 `/in/login.php` 응답은 `output=1`일 때 JSON (`result`, `hash`).
 - 로그인 `/in/login.php` → `hash`. 회원정보 `/in/member_json.php` (이름·성별·교회·생일·프로필 사진).
 - 토브성경 `/in/load_bible.php` (`bCode`, `eCode`, `langCode=kor`) — eCode 형식은 실제 토큰으로 확인 필요.
 - 교제록: 첨부 `/in/boardb_upload_json.php`(파일당 1번) → 글쓰기 `/in/boardb_write_json.php`. 수정 API 없음(삭제 후 재등록).

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import * as jbch from '../api/jbch';
+import type { AppUser } from '../api/types';
 import { useApp } from '../store/AppStore';
 
 export function Login() {
@@ -16,7 +17,10 @@ export function Login() {
     try {
       const hash = await jbch.login(id.trim(), pw);
       const me = await jbch.getMe(hash);
-      signIn(hash, { ...me, role: 'student', classId: null, approved: false });
+      signIn(hash, {
+        userid: me.userid, username: me.username, sex: me.sex, chid: me.chid, churchname: me.churchname, birth: me.birth, avatar: me.avatar,
+        role: (me.role as AppUser['role']) ?? 'student', classId: me.class_id ?? null, approved: me.approved ?? false, title: me.title ?? undefined,
+      });
     } catch (x) {
       setErr(x instanceof Error ? x.message : '로그인하지 못했어요.');
     } finally {
@@ -43,6 +47,7 @@ export function Login() {
         {err && <div className="small" style={{ color: 'var(--danger)' }} role="alert">{err}</div>}
         <button className="btn full" disabled={busy}>{busy ? '확인 중…' : '로그인'}</button>
         {jbch.isMock && <div className="tiny muted">개발 모드: 아무 아이디와 비밀번호로 들어갈 수 있어요.</div>}
+        <div className="tiny muted">비밀번호는 깨사모 확인에만 쓰고 저장하지 않아요.</div>
       </form>
     </main>
   );

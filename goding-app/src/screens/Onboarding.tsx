@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CLASSES } from '../api/mock';
 import { isMock } from '../api/jbch';
+import { supabase } from '../api/supabase';
 import { useApp } from '../store/AppStore';
 import { Avatar } from '../components/ui';
 
@@ -58,7 +59,14 @@ export function Onboarding() {
         <label className="row small"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> 위 내용에 동의해요</label>
       </section>
 
-      <button className="btn full" disabled={!classId || !agree} onClick={() => setUser({ classId })}>선생님께 가입 승인 요청</button>
+      <button className="btn full" disabled={!classId || !agree} onClick={async () => {
+        if (supabase) {
+          const { data } = await supabase.auth.getUser();
+          const { error } = await supabase.from('profiles').update({ class_id: classId }).eq('id', data.user?.id ?? '');
+          if (error) return;
+        }
+        setUser({ classId });
+      }}>선생님께 가입 승인 요청</button>
       <button className="btn soft sm" style={{ alignSelf: 'center' }} onClick={signOut}>다른 아이디로 로그인</button>
     </main>
   );

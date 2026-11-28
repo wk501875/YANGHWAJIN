@@ -26,6 +26,7 @@ export function Home() {
   const { data: classNow } = useRemote(() => (u.classId ? data.classToday(u.classId) : Promise.resolve({ done: 0, members: 0 })), { done: 0, members: 0 }, [u.classId, doneToday]);
   const { data: birthdays } = useRemote(data.birthdaysToday, []);
   const { data: exams } = useRemote(data.examsThisWeek, []);
+  const { data: unread } = useRemote(data.unreadCount, 0);
   const { data: notices } = useRemote(() => data.live() ? data.listPosts('notice', personOf(u).userid) : Promise.resolve([]), []);
   const myClass = scores.find((c) => c.classId === u.classId);
   const ranked = kind === 'word'
@@ -41,8 +42,17 @@ export function Home() {
   return (
     <main className="page">
       <div className="topbar">
-        <span className="title">고등부</span>
-        <span className="small muted">{me.main}{me.sub ? ` · ${me.sub}` : ''}</span>
+        <div style={{ minWidth: 0 }}>
+          <span className="title">고등부</span>
+          <div className="tiny muted">{me.main}{me.sub ? ` · ${me.sub}` : ''}</div>
+        </div>
+        <div className="row" style={{ gap: 2 }}>
+          <Link to="/more/calendar" className="circle-btn" aria-label="고등부 달력"><Icon name="calendar" /></Link>
+          <Link to="/notifications" className="circle-btn" aria-label={unread ? `알림 ${unread}개` : '알림'} style={{ position: 'relative' }}>
+            <Icon name="bell" />
+            {unread > 0 && <span className="num" style={{ position: 'absolute', top: 4, right: 4, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 8, background: 'var(--danger)', color: '#fff', fontSize: 10, fontWeight: 700, display: 'grid', placeItems: 'center' }}>{unread > 9 ? '9+' : unread}</span>}
+          </Link>
+        </div>
       </div>
 
       <section className="card stack" style={{ gap: 14 }}>
@@ -87,10 +97,10 @@ export function Home() {
             <span className="small muted num">{readToday} / {members}명 읽음</span>
           </div>
           <div className="bar"><i style={{ width: `${members ? (readToday / members) * 100 : 0}%` }} /></div>
-          <button className="btn soft" onClick={() => toast(`아직 안 읽은 ${members - readToday}명에게 알림을 보냈어요`)}>
+          <button className="btn soft" disabled={members - readToday <= 0} onClick={() => data.nudgeClass().then((n) => toast(n ? `아직 안 읽은 ${n}명에게 알림을 보냈어요` : '모두 읽었어요!')).catch((e) => toast(e.message))}>
             아직 안 읽은 {members - readToday}명에게 알리기
           </button>
-          <span className="tiny muted">누가 보냈는지는 표시되지 않아요.</span>
+          <span className="tiny muted">누가 보냈는지는 표시되지 않아요. 하루에 한 번 보낼 수 있어요.</span>
         </section>
       )}
 

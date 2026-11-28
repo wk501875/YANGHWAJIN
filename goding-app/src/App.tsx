@@ -20,6 +20,7 @@ import { Calendar } from './screens/Calendar';
 import { OfficerBoard } from './screens/OfficerBoard';
 import { Admin } from './screens/Admin';
 import { GyojeWrite } from './screens/GyojeWrite';
+import { Notifications } from './screens/Notifications';
 
 const TABS = [
   { to: '/', icon: 'home', label: '홈' },
@@ -148,6 +149,7 @@ export function App() {
         <Route path="/more/name" element={<AppName />} />
         <Route path="/more/suggest" element={<Suggest />} />
         <Route path="/more/calendar" element={<Calendar />} />
+        <Route path="/notifications" element={<Notifications />} />
         <Route path="/more/officer" element={u.role === 'student' ? <Navigate to="/more" /> : <OfficerBoard />} />
         <Route path="/more/admin" element={u.role === 'teacher' || u.role === 'admin' ? <Admin /> : <Navigate to="/more" />} />
         <Route path="*" element={<Navigate to="/" />} />

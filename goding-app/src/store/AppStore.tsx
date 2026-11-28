@@ -39,10 +39,10 @@ function initial(): State {
     hash: null,
     user: null,
     readDone: {},
-    streakBase: 22,
+    streakBase: 0,
     sharedOn: {},
     highlights: {},
-    study: { todayKey: today(), todaySec: 0, runningSince: null, blockStart: 0, breaks: 41, totalHours: 62 },
+    study: { todayKey: today(), todaySec: 0, runningSince: null, blockStart: 0, breaks: 0, totalHours: 0 },
     exams: [],
     liked: {},
     prayed: {},
@@ -134,13 +134,15 @@ function useStoreValue() {
         if (!p.study.runningSince) return {};
         const add = (Date.now() - p.study.runningSince) / 1000;
         const todaySec = Math.min(STUDY_DAILY_CAP_SEC, p.study.todaySec + add);
-        return { study: { ...p.study, runningSince: null, todaySec, blockStart: p.study.blockStart + add } };
+        const counted = todaySec - p.study.todaySec;
+        return { study: { ...p.study, runningSince: null, todaySec, blockStart: p.study.blockStart + add, totalHours: Math.round((p.study.totalHours + counted / 3600) * 10) / 10 } };
       });
     },
     takeBreakBible() {
       update((p) => ({ study: { ...p.study, breaks: p.study.breaks + 1, blockStart: 0, runningSince: p.study.runningSince ? Date.now() : null } }));
     },
     addExam(start: string, end: string) { update((p) => ({ exams: [...p.exams, { start, end }] })); },
+    removeExam(start: string, end: string) { update((p) => ({ exams: p.exams.filter((e) => !(e.start === start && e.end === end)) })); },
 
     toggleLike(id: string) { update((p) => { const l = { ...p.liked }; if (l[id]) delete l[id]; else l[id] = true; return { liked: l }; }); },
     togglePray(id: string) { update((p) => { const l = { ...p.prayed }; if (l[id]) delete l[id]; else l[id] = true; return { prayed: l }; }); },
@@ -213,7 +215,7 @@ export function useDerived() {
     streak++;
     d.setDate(d.getDate() - 1);
   }
-  const monthChapters = Object.entries(s.readDone).filter(([key]) => key.slice(0, 7) === k.slice(0, 7)).reduce((n, [, v]) => n + v.length, 0) + 90;
+  const monthChapters = Object.entries(s.readDone).filter(([key]) => key.slice(0, 7) === k.slice(0, 7)).reduce((n, [, v]) => n + v.length, 0);
   const sharedToday = !!s.sharedOn[k];
   const studySec = s.study.todaySec + (s.study.runningSince ? (Date.now() - s.study.runningSince) / 1000 : 0);
   return { doneToday, streak, monthChapters, sharedToday, studySec };

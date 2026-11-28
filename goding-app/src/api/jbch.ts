@@ -12,6 +12,9 @@ import { callFunction, supabase } from './supabase';
 
 export const isMock = !supabase;
 
+/** The session is gone or invalid; the user must log in again. Other errors (offline, timeouts) are not this. */
+export class SessionExpired extends Error {}
+
 const device = () => (/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Web');
 
 /** 깨사모 아이디로 로그인. Returns an opaque session marker for the store. */
@@ -30,9 +33,12 @@ export async function logout(): Promise<void> {
 /** My profile (filled by the login function from 깨사모 회원정보). */
 export async function getMe(hash: string): Promise<Member & { role?: string; class_id?: string | null; approved?: boolean; title?: string | null }> {
   if (!supabase) return mock.me(hash);
-  const { data: u } = await supabase.auth.getUser();
-  const { data, error } = await supabase.from('profiles').select('*').eq('id', u.user?.id ?? '').single();
-  if (error || !data) throw new Error('회원 정보를 불러오지 못했어요. 다시 로그인해 주세요.');
+  const { data: u, error: ue } = await supabase.auth.getUser();
+  if (ue?.status === 401 || ue?.status === 403 || (!ue && !u.user)) throw new SessionExpired('다시 로그인해 주세요.');
+  if (ue) throw new Error('서버에 연결하지 못했어요.');
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', u.user!.id).single();
+  if (error?.code === 'PGRST116') throw new SessionExpired('회원 정보가 없어요. 다시 로그인해 주세요.');
+  if (error || !data) throw new Error('회원 정보를 불러오지 못했어요.');
   return {
     userid: data.userid, username: data.name, sex: data.sex, chid: data.church_id ?? '', churchname: '일산',
     birth: data.birth_md ? `2000-${data.birth_md}` : undefined, avatar: data.avatar ?? undefined,

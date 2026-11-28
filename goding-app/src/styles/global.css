@@ -139,7 +139,7 @@ textarea.input { min-height: 92px; resize: vertical; }
 .list-row:last-child { border-bottom: 0; }
 .rank-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
 .rank-row.mine { background: var(--accent-soft); margin: 0 -10px; padding: 10px; border-radius: 12px; font-weight: 600; }
-.rank-no { width: 18px; font-weight: 700; color: var(--faint); }
+.rank-no { width: 18px; font-weight: 700; color: var(--muted); }
 .rank-no.first { color: var(--accent); }
 .empty { text-align: center; color: var(--muted); padding: 24px 0; font-size: 14px; }
 
@@ -151,7 +151,7 @@ textarea.input { min-height: 92px; resize: vertical; }
 .tabbar .in { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .tabbar a {
   height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  color: var(--faint); text-decoration: none; font-size: 12px; font-weight: 500;
+  color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 500;
 }
 .tabbar a svg { width: 22px; height: 22px; }
 .tabbar a[aria-current='page'] { color: var(--ink); font-weight: 600; }

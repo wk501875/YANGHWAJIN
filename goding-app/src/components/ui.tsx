@@ -39,7 +39,7 @@ export function PageHead({ title, eyebrow, back, right }: { title: string; eyebr
   return (
     <div className="topbar" style={{ alignItems: 'center' }}>
       <div className="row" style={{ minWidth: 0 }}>
-        {back && <button className="circle-btn" onClick={() => nav(-1)} aria-label="뒤로"><Icon name="back" /></button>}
+        {back && <button className="circle-btn" onClick={() => ((window.history.state?.idx ?? 0) > 0 ? nav(-1) : nav('/'))} aria-label="뒤로"><Icon name="back" /></button>}
         <div style={{ minWidth: 0 }}>
           {eyebrow && <div className="eyebrow">{eyebrow}</div>}
           <h1 className="title">{title}</h1>

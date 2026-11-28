@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import type { Role } from './api/types';
 import { getMe, isMock, SessionExpired } from './api/jbch';
-import { useApp } from './store/AppStore';
+import { STUDY_AWAY_GRACE_MS, useApp } from './store/AppStore';
 import { Icon } from './components/Icon';
 import { Login } from './screens/Login';
 import { Onboarding } from './screens/Onboarding';
@@ -81,10 +81,50 @@ function useProfileSync() {
   }, [signedIn, s.hash, setUser, signOut]);
 }
 
+/** Keeps the study timer honest: a heartbeat while the app is on screen, and if the app was away
+ * longer than the grace period, the timer stops at the moment it was last on screen. */
+function useStudyGuard() {
+  const { s, heartbeat, pauseStudy, toast } = useApp();
+  const st = useRef(s.study);
+  st.current = s.study;
+  useEffect(() => {
+    const check = () => {
+      const { runningSince, lastSeen } = st.current;
+      if (runningSince && lastSeen && Date.now() - lastSeen > STUDY_AWAY_GRACE_MS) {
+        pauseStudy(lastSeen);
+        toast('앱을 오래 떠나 있어서, 떠난 시간은 빼고 타이머를 멈췄어요');
+      } else heartbeat();
+    };
+    check();
+    const id = window.setInterval(() => document.visibilityState === 'visible' && heartbeat(), 20000);
+    const onVis = () => (document.visibilityState === 'visible' ? check() : heartbeat());
+    document.addEventListener('visibilitychange', onVis);
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', onVis); };
+  }, [heartbeat, pauseStudy, toast]);
+}
+
+/** After a study break the student reads the Bible; this bar brings them back to the next hour. */
+function ResumeBar() {
+  const { s, resumeStudy, dismissResume } = useApp();
+  const nav = useNavigate();
+  const loc = useLocation();
+  if (!s.study.resumePending || loc.pathname === '/study') return null;
+  return (
+    <div style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 76px)', zIndex: 25, padding: '0 16px' }}>
+      <div className="row" style={{ maxWidth: 448, margin: '0 auto', background: 'var(--ink)', color: '#fff', borderRadius: 16, padding: '10px 10px 10px 16px', gap: 8 }}>
+        <span className="small" style={{ flex: 1 }}>쉬는 시간 끝! 다음 1시간을 시작할까요?</span>
+        <button className="btn sm" onClick={() => { resumeStudy(); nav('/study'); }}>공부 이어 하기</button>
+        <button className="btn sm grey" onClick={dismissResume} aria-label="닫기">나중에</button>
+      </div>
+    </div>
+  );
+}
+
 export function App() {
   const { s, toastMsg } = useApp();
   const u = s.user;
   useProfileSync();
+  useStudyGuard();
 
   let body;
   if (!s.hash || !u) body = <Login />;
@@ -117,6 +157,7 @@ export function App() {
         {body}
       </div>
       {s.hash && u?.approved && <TabBar />}
+      {s.hash && u?.approved && <ResumeBar />}
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </>
   );

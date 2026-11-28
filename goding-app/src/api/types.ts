@@ -3,6 +3,7 @@
 export type Role = 'student' | 'officer' | 'teacher' | 'admin';
 
 export interface Member {
+  id?: string; // app account id (Supabase profile id); mock mode uses userid
   userid: string;
   username: string;
   sex: '형제' | '자매';

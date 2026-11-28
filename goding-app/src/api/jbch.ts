@@ -41,7 +41,7 @@ export async function getMe(hash: string): Promise<Member & { role?: string; cla
   if (error?.code === 'PGRST116') throw new SessionExpired('회원 정보가 없어요. 다시 로그인해 주세요.');
   if (error || !data) throw new Error('회원 정보를 불러오지 못했어요.');
   return {
-    userid: data.userid, username: data.name, sex: data.sex, chid: data.church_id ?? '', churchname: '일산',
+    id: data.id, userid: data.userid, username: data.name, sex: data.sex, chid: data.church_id ?? '', churchname: '일산',
     birth: data.birth_md ? `2000-${data.birth_md}` : undefined, avatar: data.avatar ?? undefined,
     role: data.role, class_id: data.class_id, approved: data.approved, title: data.title,
   };

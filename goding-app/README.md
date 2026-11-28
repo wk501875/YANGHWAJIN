@@ -21,7 +21,8 @@ npm run build      # dist/ 에 정적 파일 생성
 | `src/api/jbch.ts` | 앱에서 쓰는 깨사모 기능 (로그인, 회원정보, 토브성경). 실제 호출은 Supabase 함수를 거침 |
 | `src/api/supabase.ts` | Supabase 연결 (설정이 없으면 예시 데이터로 동작) |
 | `src/api/mock.ts` | 예시 데이터 (가상의 이름) |
-| `src/store/AppStore.tsx` | 앱 상태. 지금은 브라우저에 저장, 서버 단계에서 API 호출로 바뀜 |
+| `src/api/data.ts` | 화면이 쓰는 모든 데이터 (Supabase, 설정이 없으면 메모리 속 예시 데이터) |
+| `src/store/AppStore.tsx` | 로그인 사용자와 내 기록. 바뀔 때마다 서버에 저장하고, 앱을 열 때 서버에서 불러옴 |
 | `src/lib/scoring.ts` | 말씀왕·열공왕 점수 계산 |
 | `src/lib/mccheyne.ts` | 맥체인 읽기표 (전체 365일 데이터는 아직 예시) |
 | `src/lib/share.ts` | 말씀 카드 이미지 만들기, 카톡 공유(휴대폰 공유 메뉴), 복사 |
@@ -33,6 +34,7 @@ npm run build      # dist/ 에 정적 파일 생성
 | 파일 | 하는 일 |
 | --- | --- |
 | `migrations/0001_init.sql` | 테이블, 분반 점수 뷰(`class_scores`), 역할별 접근 권한(RLS), 사진 저장소 |
+| `migrations/0002_app_data.sql` | 수정·삭제 권한, 주간 공부 순위(`weekly_study`), 오늘 읽기(`today_reading`), "지금 공부 중"용 `last_seen` |
 | `functions/login` | 깨사모 로그인 → 회원정보 → 앱 계정·세션. 비밀번호는 저장하지 않고, 교제록 게시용 hash만 서버에 보관 |
 | `functions/jbch` | 토큰 없이 쓰는 읽기 전용 API 프록시 (토브성경, 교회 일정, 주암송, 집회 일정 등) |
 | `functions/gyoje-approve` | 교사 승인 → 기도제목 생성 → 깨사모 중고등부 게시판에 임원 이름으로 게시 |
@@ -56,7 +58,6 @@ npm run build      # dist/ 에 정적 파일 생성
 
 ### 남은 일
 
-- 화면 데이터를 예시 데이터 → Supabase 테이블로 바꾸기 (게시판, 기록, 순위, 투표 등)
 - 구글 시트 연동 (주일 출석 읽기, 토요교제 쓰기, 새 달 탭) — 서비스 계정
 - 웹 푸시 알림, 맥체인 365일 데이터, 공식 카카오 공유
 

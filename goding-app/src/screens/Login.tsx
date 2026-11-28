@@ -18,7 +18,7 @@ export function Login() {
       const hash = await jbch.login(id.trim(), pw);
       const me = await jbch.getMe(hash);
       signIn(hash, {
-        userid: me.userid, username: me.username, sex: me.sex, chid: me.chid, churchname: me.churchname, birth: me.birth, avatar: me.avatar,
+        id: me.id, userid: me.userid, username: me.username, sex: me.sex, chid: me.chid, churchname: me.churchname, birth: me.birth, avatar: me.avatar,
         role: (me.role as AppUser['role']) ?? 'student', classId: me.class_id ?? null, approved: me.approved ?? false, title: me.title ?? undefined,
       });
     } catch (x) {

@@ -1,91 +1,174 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PENDING_PRAYERS, SCORES, STUDENTS } from '../api/mock';
+import type { Role } from '../api/types';
+import * as data from '../api/data';
 import { useApp } from '../store/AppStore';
+import { useRemote } from '../lib/useRemote';
 import { fmt1, rank, studyScore, wordScore } from '../lib/scoring';
-import { className, NameTag, PageHead } from '../components/ui';
+import { className, classList, NameTag, PageHead, Sheet } from '../components/ui';
 
-/** ⚠️ = 주일 출석 또는 토요교제 2번 연속 불참 */
-const twoMissed = (a: number[]) => a.some((v, i) => i > 0 && v === 0 && a[i - 1] === 0);
+const ROLES: Array<[Role, string]> = [['student', '학생'], ['officer', '학생 임원'], ['teacher', '교사(관리자)'], ['admin', '최고 관리자']];
 
 export function Admin() {
-  const { s, approveGyoje, reviseGyoje, toast } = useApp();
+  const { s, toast } = useApp();
   const u = s.user!;
-  const g = s.pendingGyoje?.gyoje?.status === 'pending' ? s.pendingGyoje : null;
-  const word = rank(SCORES, wordScore, (x) => x.participatingRead)[0];
-  const study = rank(SCORES, studyScore, (x) => x.participatingStudy)[0];
-  const anonOpen = s.anon.filter((a) => !a.reply).length;
+  const isAdmin = u.role === 'admin';
+  const members = useRemote(data.listMembers, []);
+  const gyoje = useRemote(data.pendingGyoje, []);
+  const anon = useRemote(data.listAnon, []);
+  const status = useRemote(data.studentStatus, []);
+  const { data: scores } = useRemote(data.classScores, []);
+  const { data: suggestions } = useRemote(() => data.listSuggestions(''), []);
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const [note, setNote] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<data.MemberRow | null>(null);
+  const [filter, setFilter] = useState('');
+
+  const pendingMembers = members.data.filter((m) => !m.approved && m.classId);
+  const pendingGyoje = gyoje.data.filter((g) => g.gyoje?.status === 'pending');
+  const word = rank(scores, wordScore, (x) => x.participatingRead)[0];
+  const study = rank(scores, studyScore, (x) => x.participatingStudy)[0];
+  const run = (p: Promise<unknown>, ok: string, after: () => void) => p.then(() => { toast(ok); after(); }).catch((e) => toast(e.message));
 
   const tiles: Array<[string, number, string]> = [
-    ['가입 승인 대기', 2, '/more/admin'],
-    ['교제록 승인 대기', g ? 1 : 0, '/more/admin'],
-    ['답장 전 익명 기도', anonOpen, '/board?tab=prayer'],
-    ['새 기능 건의', s.suggestions.filter((x) => x.status === 'new').length, '/more/suggest'],
+    ['가입 승인 대기', pendingMembers.length, '#approve'],
+    ['교제록 승인 대기', pendingGyoje.length, '#gyoje'],
+    ['답장 전 익명 기도', anon.data.filter((a) => !a.reply).length, '/board?tab=prayer'],
+    ['새 기능 건의', suggestions.filter((x) => x.status === 'new').length, '/more/suggest'],
   ];
 
   return (
     <main className="page">
-      <PageHead back title="관리자 홈" eyebrow={u.role === 'admin' ? '최고 관리자' : '관리자'} />
+      <PageHead back title="관리자 홈" eyebrow={isAdmin ? '최고 관리자' : '관리자'} />
       <div className="grid2">
         {tiles.map(([label, n, to]) => (
-          <Link key={label} to={to} className="card" style={{ textDecoration: 'none', color: 'inherit' }}>
-            <div className="display num" style={{ fontSize: 28, color: n ? 'var(--danger)' : 'var(--ink)' }}>{n}</div>
-            <div className="small muted">{label}</div>
-          </Link>
+          to.startsWith('#')
+            ? <a key={label} href={to} className="card tight" style={{ textDecoration: 'none', color: 'inherit' }} onClick={(e) => { e.preventDefault(); document.getElementById(to.slice(1))?.scrollIntoView({ behavior: 'smooth' }); }}>
+                <div className="mid num" style={{ color: n ? 'var(--danger)' : 'var(--ink)' }}>{n}</div><div className="small muted">{label}</div>
+              </a>
+            : <Link key={label} to={to} className="card tight" style={{ textDecoration: 'none', color: 'inherit' }}>
+                <div className="mid num" style={{ color: n ? 'var(--danger)' : 'var(--ink)' }}>{n}</div><div className="small muted">{label}</div>
+              </Link>
         ))}
       </div>
 
-      {g && (
-        <section className="card stack" style={{ border: '1.5px solid var(--accent)' }}>
-          <div className="row between"><h3 style={{ margin: 0, fontSize: 15 }}>교제록 승인 · {g.title}</h3><span className="tag blue">대기</span></div>
-          <NameTag p={g.by} size={30} />
-          <div className="small"><b>참석</b> {g.gyoje!.attend}/{g.gyoje!.total}명 · <b>말씀</b> {g.gyoje!.word}</div>
-          <div className="small">{g.body}</div>
-          <div className="stack" style={{ gap: 6 }}>
-            {PENDING_PRAYERS.map((p) => <div key={p.text} className="small" style={{ background: 'var(--sunk)', borderRadius: 12, padding: '8px 12px' }}><b>{p.who.name}</b> · {p.text}</div>)}
+      {/* 가입 승인 */}
+      <section id="approve" className="card stack">
+        <div className="row between"><h3>가입 승인</h3><span className="small muted">{pendingMembers.length}명</span></div>
+        {pendingMembers.length === 0 && <span className="small muted">기다리는 사람이 없어요.</span>}
+        {pendingMembers.map((m) => (
+          <div key={m.id} className="stack" style={{ gap: 8, paddingBottom: 12, borderBottom: '1px solid var(--sunk)' }}>
+            <div className="row between"><span><b>{m.name}</b> <span className="muted small">· {m.sex} · 깨사모 {m.loginId}</span></span></div>
+            <div className="row" style={{ gap: 8 }}>
+              <select className="input" style={{ flex: 1 }} aria-label="분반" value={pick[m.id] ?? m.classId} onChange={(e) => setPick({ ...pick, [m.id]: e.target.value })}>
+                {classList().filter((c) => c.name.includes(m.sex)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <button className="btn sm" onClick={() => run(data.approveMember(m.id, pick[m.id] ?? m.classId), `${m.name} 승인했어요`, members.reload)}>승인</button>
+              <button className="btn grey sm" onClick={() => run(data.rejectMember(m.id), '분반을 다시 고르도록 돌려보냈어요', members.reload)}>거절</button>
+            </div>
           </div>
-          <div className="row" style={{ gap: 8 }}>
-            <button className="btn" style={{ flex: 1 }} onClick={() => { approveGyoje(); toast('승인했어요 · 앱, 깨사모, 기도제목, 출석 시트에 반영돼요'); }}>승인</button>
-            <button className="btn soft" style={{ flex: 1 }} onClick={() => { reviseGyoje(); toast('임원에게 수정 요청을 보냈어요'); }}>수정 요청</button>
-          </div>
-          <span className="tiny muted">승인하면 깨사모 중고등부 게시판에 쓴 임원 이름으로 올라가요.</span>
-        </section>
-      )}
+        ))}
+      </section>
 
+      {/* 교제록 승인 */}
+      <section id="gyoje" className="card stack">
+        <div className="row between"><h3>교제록 승인</h3><span className="small muted">{pendingGyoje.length}건</span></div>
+        {pendingGyoje.length === 0 && <span className="small muted">기다리는 교제록이 없어요.</span>}
+        {pendingGyoje.map((g) => (
+          <div key={g.id} className="stack" style={{ gap: 8, paddingBottom: 12, borderBottom: '1px solid var(--sunk)' }}>
+            <div className="row between"><b>{g.title}</b><span className="tag blue">대기</span></div>
+            <NameTag p={g.by} size={30} />
+            {g.photoUrls.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>{g.photoUrls.slice(0, 3).map((src) => <img key={src} src={src} alt="" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 10 }} />)}</div>}
+            <div className="small"><b>참석</b> {g.gyoje?.attend}명 · <b>말씀</b> {g.gyoje?.word}</div>
+            <div className="small" style={{ whiteSpace: 'pre-line' }}>{g.body}</div>
+            <input className="input" placeholder="수정 요청 메모 (선택)" value={note[g.id] ?? ''} onChange={(e) => setNote({ ...note, [g.id]: e.target.value })} aria-label="수정 요청 메모" />
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn" style={{ flex: 1 }} onClick={() => data.approveGyoje(g.id).then((r) => { toast(r.jbchPosted ? '승인했어요 · 깨사모 게시판에도 올라갔어요' : '승인했어요 · 깨사모 게시는 임원 로그인이 필요해요'); gyoje.reload(); status.reload(); }).catch((e) => toast(e.message))}>승인</button>
+              <button className="btn grey" style={{ flex: 1 }} onClick={() => run(data.reviseGyoje(g.id, note[g.id] ?? ''), '임원에게 수정 요청을 보냈어요', gyoje.reload)}>수정 요청</button>
+            </div>
+          </div>
+        ))}
+        <span className="tiny muted">승인하면 기도부탁이 기도제목 탭에 올라가고, 깨사모 중고등부 게시판에 쓴 임원 이름으로 올라가요.</span>
+      </section>
+
+      {/* 학생 현황 */}
       <section className="card">
-        <div className="card-head"><h3>학생 현황 · 11월</h3><span className="tiny muted">주일 출석은 구글 시트</span></div>
+        <div className="card-head"><h3>학생 현황 · 이번 달</h3><span className="tiny muted">주일 출석은 시트 연동 후</span></div>
+        {status.data.length === 0 && <span className="small muted">승인된 학생이 아직 없어요.</span>}
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>
-            <thead><tr>{['이름 · 분반', '주일', '토요교제', '맥체인', '공부'].map((h) => <th key={h} style={{ textAlign: 'left', padding: '8px 6px', fontSize: 12, color: 'var(--muted)', borderBottom: '1px solid var(--line)', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>
+            {status.data.length > 0 && <thead><tr>{['이름 · 분반', '토요교제', '맥체인', '공부'].map((h) => <th key={h} style={{ textAlign: 'left', padding: '8px 6px', fontSize: 12, color: 'var(--muted)', borderBottom: '1px solid var(--line)', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>}
             <tbody>
-              {STUDENTS.map((r) => {
-                const warn = twoMissed(r.sunday) || twoMissed(r.saturday);
-                return (
-                  <tr key={r.who.userid}>
-                    <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--line)', whiteSpace: 'nowrap' }}>
-                      {warn && <span title="2번 연속 불참" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--danger)', marginRight: 6 }} />}
-                      {r.who.name} <span className="muted">· {className(r.who.classId)}</span>
-                    </td>
-                    <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--line)' }}>{r.sunday.filter(Boolean).length}/4</td>
-                    <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--line)' }}>{r.saturday.filter(Boolean).length}/4</td>
-                    <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--line)' }}>{r.chapters}장</td>
-                    <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--line)' }}>{r.hours}h</td>
-                  </tr>
-                );
-              })}
+              {status.data.map((r) => (
+                <tr key={r.who.userid}>
+                  <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--sunk)', whiteSpace: 'nowrap' }}>
+                    {r.missedTwo && <span title="토요교제 2번 연속 불참" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--danger)', marginRight: 6 }} />}
+                    {r.who.name} <span className="muted">· {className(r.who.classId)}</span>
+                  </td>
+                  <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--sunk)' }}>{r.saturdays}/{r.saturdayTotal}</td>
+                  <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--sunk)' }}>{r.chapters}장</td>
+                  <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--sunk)' }}>{r.hours}h</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
-        <div className="tiny muted" style={{ marginTop: 8 }}>빨간 점: 주일 출석 또는 토요교제 2번 연속 불참</div>
+        <div className="tiny muted" style={{ marginTop: 8 }}>빨간 점: 토요교제 2번 연속 불참</div>
       </section>
 
+      {/* 시상 */}
       <section className="card stack">
-        <h3 style={{ margin: 0, fontSize: 15 }}>이번 달 시상</h3>
-        <div className="row between small"><span>말씀왕 분반</span><b>{className(word.classId)} · {fmt1(wordScore(word))}점</b></div>
-        <div className="row between small"><span>열공왕 분반</span><b>{className(study.classId)} · {fmt1(studyScore(study))}점</b></div>
-        {u.role === 'admin'
-          ? <button className="btn" style={{ background: 'var(--accent)' }} onClick={() => toast('시상을 발표했어요 · 공지와 알림이 나갔어요')}>확인하고 발표하기</button>
+        <h3>이번 달 시상</h3>
+        <div className="row between small"><span>말씀왕 분반</span><b>{word ? `${className(word.classId)} · ${fmt1(wordScore(word))}점` : '아직 기록 없음'}</b></div>
+        <div className="row between small"><span>열공왕 분반</span><b>{study ? `${className(study.classId)} · ${fmt1(studyScore(study))}점` : '아직 기록 없음'}</b></div>
+        {isAdmin
+          ? <button className="btn" disabled={!word || !study} onClick={() => {
+              const d = new Date(); const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+              run(data.announceAwards(month, { classId: word!.classId, score: wordScore(word!) }, { classId: study!.classId, score: studyScore(study!) }), '시상을 발표했어요', () => undefined);
+            }}>확인하고 발표하기</button>
           : <span className="tiny muted">발표는 주임 선생님이 확인 후 해요.</span>}
       </section>
+
+      {/* 역할 지정 (최고 관리자) */}
+      {isAdmin && (
+        <section className="card stack" style={{ gap: 6 }}>
+          <div className="row between"><h3>회원과 역할</h3><span className="small muted">{members.data.filter((m) => m.approved).length}명</span></div>
+          <input className="input" placeholder="이름 검색" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="이름 검색" />
+          {members.data.filter((m) => m.approved && m.name.includes(filter)).map((m) => (
+            <button key={m.id} className="list-row" style={{ border: 0, background: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }} onClick={() => setEditing(m)}>
+              <span style={{ flex: 1 }}><b>{m.name}</b> <span className="muted small">· {m.title || className(m.classId) || '분반 없음'}</span></span>
+              <span className="tag">{ROLES.find((r) => r[0] === m.role)?.[1]}</span>
+            </button>
+          ))}
+        </section>
+      )}
+
+      <Sheet open={!!editing} onClose={() => setEditing(null)} label="역할 바꾸기">
+        {editing && <MemberEditor m={editing} onDone={() => { setEditing(null); members.reload(); }} />}
+      </Sheet>
     </main>
+  );
+}
+
+function MemberEditor({ m, onDone }: { m: data.MemberRow; onDone: () => void }) {
+  const { toast } = useApp();
+  const [role, setRole] = useState<Role>(m.role ?? 'student');
+  const [classId, setClassId] = useState(m.classId);
+  const [title, setTitle] = useState(m.title ?? '');
+  return (
+    <>
+      <h2 className="title">{m.name}</h2>
+      <div className="field"><label htmlFor="mr">역할</label>
+        <select id="mr" className="input" value={role} onChange={(e) => setRole(e.target.value as Role)}>{ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      </div>
+      <div className="field"><label htmlFor="mc">분반</label>
+        <select id="mc" className="input" value={classId} onChange={(e) => setClassId(e.target.value)}>
+          <option value="">분반 없음 (주임·차장)</option>
+          {classList().map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </div>
+      <div className="field"><label htmlFor="mt">직분 (분반이 없을 때 이름 옆에 표시)</label><input id="mt" className="input" placeholder="예: 자매차장" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
+      <button className="btn full" onClick={() => data.updateMember(m.id, { role, class_id: classId || null, title: classId ? null : title || null }).then(() => { toast('바꿨어요'); onDone(); }).catch((e) => toast(e.message))}>저장</button>
+    </>
   );
 }

@@ -167,7 +167,7 @@ function MemberEditor({ m, onDone }: { m: data.MemberRow; onDone: () => void }) 
           {classList().map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </div>
-      <div className="field"><label htmlFor="mt">직분 (분반이 없을 때 이름 옆에 표시)</label><input id="mt" className="input" placeholder="예: 자매차장" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
+      <div className="field"><label htmlFor="mt">직분 (관리용 메모, 앱에는 "선생님"으로만 보여요)</label><input id="mt" className="input" placeholder="예: 자매차장" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
       <button className="btn full" onClick={() => data.updateMember(m.id, { role, class_id: classId || null, title: classId ? null : title || null }).then(() => { toast('바꿨어요'); onDone(); }).catch((e) => toast(e.message))}>저장</button>
     </>
   );

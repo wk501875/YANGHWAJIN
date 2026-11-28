@@ -57,7 +57,7 @@ export function Reader() {
 
       {jbch.isMock && <div className="tag" style={{ alignSelf: 'center' }}>개발 모드 · 예시 본문(시편 145편)</div>}
 
-      <article style={{ fontFamily: 'var(--serif)', fontSize: 19, lineHeight: 1.95, padding: '4px 4px 0' }}>
+      <article className="card" style={{ fontSize: 18, lineHeight: 1.85, letterSpacing: '-0.02em', color: 'var(--ink)' }}>
         {err && <p className="muted small">{err}</p>}
         {!verses && !err && <p className="muted small">본문을 불러오는 중…</p>}
         {verses?.map((v) => {
@@ -70,7 +70,7 @@ export function Reader() {
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSel(v)}
                 style={{ background: sel?.code === v.code ? 'var(--accent-soft)' : h ? HL[h] : undefined, borderRadius: 4, padding: '1px 2px', cursor: 'pointer', textDecoration: sel?.code === v.code ? 'underline var(--accent) 2px' : undefined, textUnderlineOffset: 6, WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}
               >
-                <sup style={{ fontFamily: 'var(--sans)', fontSize: 11, color: 'var(--muted)', marginRight: 3 }}>{v.paragraph}</sup>
+                <sup style={{ fontSize: 11, color: 'var(--faint)', fontWeight: 600, marginRight: 4 }}>{v.paragraph}</sup>
                 {v.sentence}
               </span>{' '}
             </span>

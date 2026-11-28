@@ -29,25 +29,25 @@ export async function verseCard(text: string, ref: string, footer: string): Prom
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const ctx = c.getContext('2d')!;
-  const g = ctx.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, '#ffe1cc');
-  g.addColorStop(0.55, '#ffd0bb');
-  g.addColorStop(1, '#dfe8ff');
-  ctx.fillStyle = g;
+  ctx.fillStyle = '#f2f4f6';
   ctx.fillRect(0, 0, W, H);
-  await document.fonts?.load?.('64px "Gowun Batang"').catch(() => undefined);
-  ctx.fillStyle = '#141414';
-  ctx.font = '64px "Gowun Batang", serif';
-  const lines = wrap(ctx, text, W - 200);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(60, 60, W - 120, H - 120, 56);
+  ctx.fill();
+  await document.fonts?.load?.('600 60px "Pretendard Variable"').catch(() => undefined);
+  ctx.fillStyle = '#191f28';
+  ctx.font = '600 60px "Pretendard Variable", Pretendard, sans-serif';
+  const lines = wrap(ctx, text, W - 240);
   const lh = 104;
   let y = H / 2 - (lines.length * lh) / 2 + 40;
-  for (const l of lines) { ctx.fillText(l, 100, y); y += lh; }
-  ctx.font = '600 40px Pretendard, sans-serif';
-  ctx.fillStyle = '#3a3a3a';
-  ctx.fillText(ref, 100, y + 40);
-  ctx.font = '32px Pretendard, sans-serif';
-  ctx.fillStyle = '#6b6a66';
-  ctx.fillText(footer, 100, H - 90);
+  for (const l of lines) { ctx.fillText(l, 120, y); y += lh; }
+  ctx.font = '700 40px "Pretendard Variable", Pretendard, sans-serif';
+  ctx.fillStyle = '#1d5fd6';
+  ctx.fillText(ref, 120, y + 40);
+  ctx.font = '500 32px "Pretendard Variable", Pretendard, sans-serif';
+  ctx.fillStyle = '#8b95a1';
+  ctx.fillText(footer, 120, H - 130);
   return new Promise((res) => c.toBlob((b) => res(b!), 'image/png'));
 }
 

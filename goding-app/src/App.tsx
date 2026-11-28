@@ -1,6 +1,7 @@
+import { useEffect } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { Role } from './api/types';
-import { isMock } from './api/jbch';
+import { getMe, isMock } from './api/jbch';
 import { useApp } from './store/AppStore';
 import { Icon } from './components/Icon';
 import { Login } from './screens/Login';
@@ -60,9 +61,28 @@ function DemoBar() {
   );
 }
 
+/** Refresh my profile from the server on start and when the app comes back to the foreground,
+ * so approval or role changes made by a teacher show up without logging in again. */
+function useProfileSync() {
+  const { s, setUser, signOut } = useApp();
+  const signedIn = !!s.hash && !isMock;
+  useEffect(() => {
+    if (!signedIn) return;
+    const sync = () => getMe(s.hash!).then((me) => setUser({
+      username: me.username, sex: me.sex, avatar: me.avatar, birth: me.birth,
+      role: (me.role as Role) ?? 'student', classId: me.class_id ?? null, approved: !!me.approved, title: me.title ?? undefined,
+    })).catch(() => signOut());
+    sync();
+    const onVis = () => document.visibilityState === 'visible' && sync();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [signedIn, s.hash, setUser, signOut]);
+}
+
 export function App() {
   const { s, toastMsg } = useApp();
   const u = s.user;
+  useProfileSync();
 
   let body;
   if (!s.hash || !u) body = <Login />;

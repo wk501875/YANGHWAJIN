@@ -27,13 +27,16 @@ export interface ClassGroup {
 }
 
 export interface Chapter {
-  ref: string; // 표시용, 예: "시편 145편"
+  ref: string; // 표시용, 예: "시편 119:1-24"
   book: number; // 1~66
-  chapter: number;
+  bookName?: string; // 예: 시편
+  chapter: number; // first chapter
+  segments?: Array<{ from: [number, number]; to: [number, number] }>;
 }
 
 export interface Verse {
   code: string; // 책2+장3+절3
+  chapter: number;
   paragraph: number;
   sentence: string;
 }

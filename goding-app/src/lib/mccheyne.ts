@@ -1,29 +1,77 @@
-// M'Cheyne reading plan: 4 chapters a day for 365 days, starting 1 January.
-//
-// TODO(data): load the full 365-day table (public domain) from public/data/mccheyne.json before launch.
-// Until then the few sample days below cycle for any date, so screens have realistic content.
+// M'Cheyne reading plan: 4 readings a day, starting 1 January. Data: ./mccheyne-data.ts (Apache 2.0).
 
 import type { Chapter } from '../api/types';
+import { PLAN } from './mccheyne-data';
 
-const ch = (ref: string, book: number, chapter: number): Chapter => ({ ref, book, chapter });
+/** English book name (as in the plan data) → [book number 1..66, Korean name]. */
+const BOOKS: Record<string, [number, string]> = {
+  Genesis: [1, '창세기'], Exodus: [2, '출애굽기'], Leviticus: [3, '레위기'], Numbers: [4, '민수기'], Deuteronomy: [5, '신명기'],
+  Joshua: [6, '여호수아'], Judges: [7, '사사기'], Ruth: [8, '룻기'], '1 Samuel': [9, '사무엘상'], '2 Samuel': [10, '사무엘하'],
+  '1 Kings': [11, '열왕기상'], '2 Kings': [12, '열왕기하'], '1 Chronicles': [13, '역대상'], '2 Chronicles': [14, '역대하'],
+  Ezra: [15, '에스라'], Nehemiah: [16, '느헤미야'], Esther: [17, '에스더'], Job: [18, '욥기'], Psalms: [19, '시편'],
+  Proverbs: [20, '잠언'], Ecclesiastes: [21, '전도서'], 'Song of Songs': [22, '아가'], Isaiah: [23, '이사야'], Jeremiah: [24, '예레미야'],
+  Lamentations: [25, '예레미야애가'], Ezekiel: [26, '에스겔'], Daniel: [27, '다니엘'], Hosea: [28, '호세아'], Joel: [29, '요엘'],
+  Amos: [30, '아모스'], Obadiah: [31, '오바댜'], Jonah: [32, '요나'], Micah: [33, '미가'], Nahum: [34, '나훔'], Habakkuk: [35, '하박국'],
+  Zephaniah: [36, '스바냐'], Haggai: [37, '학개'], Zechariah: [38, '스가랴'], Malachi: [39, '말라기'],
+  Matthew: [40, '마태복음'], Mark: [41, '마가복음'], Luke: [42, '누가복음'], John: [43, '요한복음'], Acts: [44, '사도행전'],
+  Romans: [45, '로마서'], '1 Corinthians': [46, '고린도전서'], '2 Corinthians': [47, '고린도후서'], Galatians: [48, '갈라디아서'],
+  Ephesians: [49, '에베소서'], Philippians: [50, '빌립보서'], Colossians: [51, '골로새서'], '1 Thessalonians': [52, '데살로니가전서'],
+  '2 Thessalonians': [53, '데살로니가후서'], '1 Timothy': [54, '디모데전서'], '2 Timothy': [55, '디모데후서'], Titus: [56, '디도서'],
+  Philemon: [57, '빌레몬서'], Hebrews: [58, '히브리서'], James: [59, '야고보서'], '1 Peter': [60, '베드로전서'], '2 Peter': [61, '베드로후서'],
+  '1 John': [62, '요한일서'], '2 John': [63, '요한이서'], '3 John': [64, '요한삼서'], Jude: [65, '유다서'], Revelation: [66, '요한계시록'],
+};
 
-const SAMPLE_DAYS: Chapter[][] = [
-  [ch('창세기 1장', 1, 1), ch('마태복음 1장', 40, 1), ch('에스라 1장', 15, 1), ch('사도행전 1장', 44, 1)],
-  [ch('창세기 2장', 1, 2), ch('마태복음 2장', 40, 2), ch('에스라 2장', 15, 2), ch('사도행전 2장', 44, 2)],
-  [ch('역대상 29장', 13, 29), ch('히브리서 3장', 58, 3), ch('아모스 6장', 30, 6), ch('시편 145편', 19, 145)],
-];
+/** One contiguous verse range: [chapter, verse] to [chapter, verse]; verse 999 means "to the end of the chapter". */
+export interface Segment { from: [number, number]; to: [number, number] }
+
+const code = (book: number, ch: number, v: number) => `${String(book).padStart(2, '0')}${String(ch).padStart(3, '0')}${String(v).padStart(3, '0')}`;
+export const segmentCodes = (book: number, s: Segment) => ({ bCode: code(book, ...s.from), eCode: code(book, ...s.to) });
+
+/** "Genesis 9-10" | "Exodus 11:1-12:21" | "Psalms 119:1-24" | "Jeremiah 36,45" → parsed reading. */
+export function parseReading(en: string): Chapter {
+  const m = en.match(/^(.*?) ([\d:,\-]+)$/);
+  if (!m || !BOOKS[m[1]]) throw new Error(`Unknown reading: ${en}`);
+  const [book, ko] = BOOKS[m[1]];
+  const ref = m[2];
+  const segments: Segment[] = ref.split(',').map((part) => {
+    const [a, b] = part.split('-');
+    const [ac, av] = a.split(':').map(Number);
+    const start: [number, number] = [ac, av || 1];
+    if (!b) return { from: start, to: [ac, av || 999] };
+    if (b.includes(':')) { const [bc, bv] = b.split(':').map(Number); return { from: start, to: [bc, bv] }; }
+    return { from: start, to: av ? [ac, Number(b)] : [Number(b), 999] };
+  });
+  // Korean label: 장 for whole chapters, 편 for Psalms.
+  const unit = book === 19 ? '편' : '장';
+  const label = ref.includes(':') ? `${ko} ${ref}` : `${ko} ${ref.replace(',', ', ')}${unit}`;
+  return { ref: label, book, bookName: ko, chapter: segments[0].from[0], segments };
+}
 
 export function dayOfYear(d: Date): number {
   const start = new Date(d.getFullYear(), 0, 1);
-  return Math.floor((d.getTime() - start.getTime()) / 86400000) + 1;
+  return Math.floor((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - start.getTime()) / 86400000) + 1;
+}
+
+const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
+/** Plan index 0..364. In leap years 29 February repeats 28 February and later days shift back by one. */
+export function planIndex(d: Date): number {
+  const n = dayOfYear(d);
+  if (isLeap(d.getFullYear()) && n >= 60) return n === 60 ? 58 : n - 2;
+  return n - 1;
 }
 
 export function readingFor(d: Date): Chapter[] {
-  return SAMPLE_DAYS[(dayOfYear(d) - 1) % SAMPLE_DAYS.length];
+  return PLAN[planIndex(d)].map(parseReading);
 }
 
 export function dateKey(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${m}-${day}`;
+}
+
+export function fromKey(key: string): Date {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d);
 }

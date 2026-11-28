@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Verse } from '../api/types';
 import * as jbch from '../api/jbch';
 import { useApp } from '../store/AppStore';
-import { dateKey, readingFor } from '../lib/mccheyne';
+import { dateKey, fromKey, readingFor } from '../lib/mccheyne';
 import { copyText, shareVerse } from '../lib/share';
 import { Icon } from '../components/Icon';
 
@@ -13,23 +13,30 @@ export function Reader() {
   const { idx = '0' } = useParams();
   const i = Math.min(3, Math.max(0, Number(idx) || 0));
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  const todayKey = dateKey(new Date());
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(params.get('d') ?? '') ? params.get('d')! : todayKey;
+  const isToday = day === todayKey;
+  const q = isToday ? '' : `?d=${day}`;
   const { s, markRead, highlight, share, toast } = useApp();
-  const chapters = readingFor(new Date());
+  const chapters = readingFor(fromKey(day));
   const c = chapters[i];
   const [verses, setVerses] = useState<Verse[] | null>(null);
   const [err, setErr] = useState('');
   const [sel, setSel] = useState<Verse | null>(null);
-  const done = (s.readDone[dateKey(new Date())] ?? []).includes(i);
+  const doneList = s.readDone[day] ?? [];
+  const done = doneList.includes(i);
 
   useEffect(() => {
     window.scrollTo(0, 0);
     setSel(null);
     setVerses(null);
     setErr('');
-    jbch.getChapter(c.book, c.chapter).then(setVerses).catch((e) => setErr(e.message));
-  }, [c.book, c.chapter]);
+    jbch.getReading(c).then(setVerses).catch((e) => setErr(e.message || '본문을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c.ref]);
 
-  const ref = (v: Verse) => `${c.ref.replace(/[장편]$/, '')}:${v.paragraph}`;
+  const ref = (v: Verse) => `${c.bookName ?? ''} ${v.chapter}:${v.paragraph}`.trim();
 
   async function onShare(v: Verse) {
     const r = await shareVerse(v.sentence, ref(v));
@@ -40,18 +47,18 @@ export function Reader() {
   }
 
   function finish() {
-    markRead(i);
-    const left = chapters.findIndex((_, k) => k !== i && !(s.readDone[dateKey(new Date())] ?? []).includes(k));
-    toast(left === -1 ? '오늘 4장을 모두 읽었어요' : '읽음으로 표시했어요');
-    if (left !== -1) nav(`/read/${left}`, { replace: true }); else nav('/bible');
+    markRead(i, day);
+    const left = chapters.findIndex((_, k) => k !== i && !doneList.includes(k));
+    toast(left === -1 ? (isToday ? '오늘 4장을 모두 읽었어요' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 읽기를 마쳤어요`) : '읽음으로 표시했어요');
+    if (left !== -1) nav(`/read/${left}${q}`, { replace: true }); else nav(`/bible${q}`);
   }
 
   return (
     <main className="page" style={{ paddingBottom: 140 }}>
       <div className="topbar" style={{ alignItems: 'center' }}>
-        <button className="circle-btn" onClick={() => nav('/bible')} aria-label="오늘의 읽기로"><Icon name="back" /></button>
+        <button className="circle-btn" onClick={() => nav(`/bible${q}`)} aria-label="읽기 목록으로"><Icon name="back" /></button>
         <div style={{ textAlign: 'center' }}>
-          <div className="eyebrow">맥체인 {i + 1} / 4</div>
+          <div className="eyebrow">{isToday ? '오늘' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`} 맥체인 {i + 1} / 4</div>
           <div className="title" style={{ fontSize: 18 }}>{c.ref}</div>
         </div>
         <span style={{ width: 44 }} />
@@ -62,12 +69,15 @@ export function Reader() {
       <article className="card" style={{ fontSize: 18, lineHeight: 1.7, letterSpacing: '-0.02em', color: 'var(--ink)', display: 'flex', flexDirection: 'column', gap: 2, padding: '14px 16px' }}>
         {err && <p className="muted small">{err}</p>}
         {!verses && !err && <p className="muted small">본문을 불러오는 중…</p>}
-        {verses?.map((v) => {
+        {verses?.length === 0 && <p className="muted small">본문이 없어요.</p>}
+        {verses?.map((v, k) => {
           const h = s.highlights[v.code];
+          const newChapter = k > 0 && verses[k - 1].chapter !== v.chapter;
           const picked = sel?.code === v.code;
           return (
+            <div key={v.code} style={{ display: 'contents' }}>
+            {newChapter && <div className="tiny muted bold" style={{ padding: '14px 0 4px 32px' }}>{v.chapter}{c.book === 19 ? '편' : '장'}</div>}
             <button
-              key={v.code}
               type="button"
               onClick={() => setSel(v)}
               aria-pressed={picked}
@@ -81,6 +91,7 @@ export function Reader() {
               <span style={{ fontSize: 13, color: picked ? 'var(--accent)' : 'var(--faint)', fontWeight: 600, textAlign: 'right', paddingTop: 4 }} className="num">{v.paragraph}</span>
               <span>{v.sentence}</span>
             </button>
+            </div>
           );
         })}
       </article>
@@ -111,9 +122,9 @@ export function Reader() {
 
       <div className="actionbar">
         <div className="in">
-          <button className="btn grey" onClick={() => nav('/bible')} aria-label="목록"><Icon name="more" /></button>
+          <button className="btn grey" onClick={() => nav(`/bible${q}`)} aria-label="목록"><Icon name="more" /></button>
           <button className="btn" style={{ flex: 1 }} onClick={finish} disabled={done}><Icon name="check" /> {done ? '읽음' : '다 읽었어요'}</button>
-          <button className="btn grey" onClick={() => nav(`/read/${(i + 1) % 4}`)} aria-label="다음 장"><Icon name="next" /></button>
+          <button className="btn grey" onClick={() => nav(`/read/${(i + 1) % 4}${q}`)} aria-label="다음 장"><Icon name="next" /></button>
         </div>
       </div>
     </main>

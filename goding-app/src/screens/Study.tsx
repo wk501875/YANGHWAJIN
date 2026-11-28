@@ -5,8 +5,7 @@ import { personOf, STUDY_BLOCK_SEC, useApp, useDerived } from '../store/AppStore
 import { readingFor } from '../lib/mccheyne';
 import { fmt1, rank, studyScore } from '../lib/scoring';
 import { Icon } from '../components/Icon';
-import { className, NameTag, PageHead, Sheet } from '../components/ui';
-import { classColor, Ring } from '../components/fun';
+import { className, NameTag, Sheet } from '../components/ui';
 
 const hms = (sec: number) => {
   const t = Math.floor(sec);
@@ -44,31 +43,25 @@ export function Study() {
 
   return (
     <main className="page">
-      <PageHead eyebrow="함께 공부해요" title="공부 타이머" />
+      <div className="topbar"><span className="title">공부</span><span className="small muted">60분마다 쉬는 시간</span></div>
 
-      <section className="night stack" style={{ alignItems: 'center' }}>
-        {[[12, 18], [80, 10], [30, 70], [88, 60], [55, 30], [8, 85], [70, 88]].map(([x, y], i) => (
-          <span key={i} className="star" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${i * 0.35}s` }} />
-        ))}
-        <span className="glass">{running ? '● 집중하는 중' : '오늘 공부한 시간'}</span>
-        <Ring value={Math.min(blockSec, STUDY_BLOCK_SEC)} max={STUDY_BLOCK_SEC} size={220} stroke={14} color="url(#studyGrad)" track="rgb(255 255 255 / .1)">
-          <div>
-            <div className="num" style={{ fontSize: 40, fontWeight: 900, letterSpacing: '-0.02em' }}>{hms(studySec)}</div>
-            <div className="small muted">이번 1시간 {Math.floor(blockSec / 60)}분 / 60분</div>
-          </div>
-        </Ring>
-        <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
-          <defs><linearGradient id="studyGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ff7a59" /><stop offset=".5" stopColor="#ff4f8b" /><stop offset="1" stopColor="#8b5cf6" /></linearGradient></defs>
-        </svg>
-        <button className={`glow-btn ${running ? 'on' : ''}`} onClick={() => (running ? pauseStudy() : startStudy())} aria-label={running ? '잠깐 멈추기' : '공부 시작'}>
-          <Icon name={running ? 'pause' : 'play'} size={32} stroke={2.4} />
-        </button>
-        <div className="small muted" style={{ textAlign: 'center' }}>60분이 차면 쉬는 시간! 성경을 펼쳐야 다음 공부가 이어져요</div>
-        <button className="btn sm" style={{ background: 'rgb(255 255 255 / .12)' }} onClick={() => { pauseStudy(); setBreakOpen(true); }}>쉬는 시간 미리보기</button>
+      <section className="card stack" style={{ gap: 14 }}>
+        <span className="label">{running ? '공부 중' : '오늘 공부한 시간'}</span>
+        <span className="num" style={{ fontSize: 48, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1 }}>{hms(studySec)}</span>
+        <div className="stack" style={{ gap: 6 }}>
+          <div className="bar"><i style={{ width: `${(Math.min(blockSec, STUDY_BLOCK_SEC) / STUDY_BLOCK_SEC) * 100}%` }} /></div>
+          <div className="row between tiny muted"><span>이번 1시간 {Math.floor(blockSec / 60)}분</span><span>60분이 되면 성경을 펼쳐요</span></div>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn" style={{ flex: 1 }} onClick={() => (running ? pauseStudy() : startStudy())}>
+            <Icon name={running ? 'pause' : 'play'} /> {running ? '잠깐 멈추기' : '공부 시작'}
+          </button>
+          <button className="btn grey" onClick={() => { pauseStudy(); setBreakOpen(true); }}>쉬는 시간 보기</button>
+        </div>
       </section>
 
       <section className="card">
-        <div className="card-head"><h3><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: '#22c55e', marginRight: 8, boxShadow: '0 0 0 4px rgb(34 197 94 / .2)' }} />지금 공부 중 {STUDYING_NOW.length + (running ? 1 : 0)}명</h3></div>
+        <div className="card-head"><h3><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--good)', marginRight: 8 }} />지금 공부 중 {STUDYING_NOW.length + (running ? 1 : 0)}명</h3></div>
         {running && <div className="list-row"><NameTag p={me} size={34} /><span className="num muted small" style={{ marginLeft: 'auto' }}>{Math.floor(studySec / 60)}분</span></div>}
         {STUDYING_NOW.map(({ who, minutes }) => (
           <div key={who.userid} className="list-row"><NameTag p={who} size={34} /><span className="num muted small" style={{ marginLeft: 'auto' }}>{Math.floor(minutes / 60)}:{String(minutes % 60).padStart(2, '0')}</span></div>
@@ -85,13 +78,13 @@ export function Study() {
           {tab === 'person'
             ? WEEK_STUDY.map(({ who, hours }, i) => (
               <div key={who.userid} className="list-row">
-                <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--gold)' : 'var(--muted)' }}>{i + 1}</span>
+                <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--faint)' }}>{i + 1}</span>
                 <NameTag p={who} size={32} /><span className="num" style={{ marginLeft: 'auto' }}>{hours}시간</span>
               </div>))
             : rank(SCORES, studyScore, (x) => x.participatingStudy).map((c, i) => (
               <div key={c.classId} className="list-row" style={{ fontWeight: c.classId === s.user!.classId ? 700 : 400 }}>
-                <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--gold)' : 'var(--muted)' }}>{i + 1}</span>
-                <span style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: classColor(c.classId) }} />{className(c.classId)}</span>
+                <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--faint)' }}>{i + 1}</span>
+                <span style={{ flex: 1 }}>{className(c.classId)}</span>
                 <span className="small muted num">평균 {c.avgStudyHours}h · 참여 {c.participatingStudy}/{c.members}</span>
                 <span className="num" style={{ width: 54, textAlign: 'right' }}>{fmt1(studyScore(c))}</span>
               </div>))}
@@ -111,7 +104,7 @@ export function Study() {
 
       <Sheet open={breakOpen} onClose={() => setBreakOpen(false)} label="쉬는 시간">
         <h2 className="title">1시간 공부 완료! 쉬는 시간이에요</h2>
-        <div style={{ background: 'var(--peach)', borderRadius: 20, padding: 20, fontFamily: 'var(--serif)', fontSize: 18, lineHeight: 1.8 }}>
+        <div style={{ background: 'var(--sunk)', borderRadius: 16, padding: 18, fontSize: 16 }}>
           오늘 맥체인 {verse.ref}을 펼쳐 볼까요?
         </div>
         <button className="btn full" onClick={() => { takeBreakBible(); setBreakOpen(false); toast('쉬는 시간 성경 +1'); nav('/read/3'); }}>

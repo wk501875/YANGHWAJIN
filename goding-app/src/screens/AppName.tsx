@@ -11,9 +11,9 @@ export function AppName() {
   return (
     <main className="page">
       <PageHead back title="앱 이름 정하기" eyebrow="1주차 · 후보 제출" />
-      <section className="card" style={{ background: 'var(--peach)' }}>
-        <div className="small" style={{ color: 'var(--ink-2)' }}>1주차 후보 제출 → 2주차 결선 투표 → 3주차 주일 발표</div>
-        <div className="display" style={{ fontSize: 22, marginTop: 6 }}>우리 앱의 이름을 지어 주세요</div>
+      <section className="card" >
+        <div className="small muted">1주차 후보 제출 → 2주차 결선 투표 → 3주차 주일 발표</div>
+        <div className="display" style={{ marginTop: 6 }}>우리 앱의 이름을 지어 주세요</div>
       </section>
 
       {s.myNames < 2 ? (
@@ -31,8 +31,8 @@ export function AppName() {
           return (
             <div key={x.id} className="stack" style={{ gap: 6, paddingBottom: 10, borderBottom: '1px solid var(--line)' }}>
               <div className="row between">
-                <div><div className="bold" style={{ fontFamily: 'var(--serif)', fontSize: 19, fontWeight: 400 }}>{x.name}</div><div className="small muted">{x.why}</div></div>
-                <button className={`btn sm ${s.myVote === x.id ? 'blue' : 'soft'}`} onClick={() => vote(x.id)}>{s.myVote === x.id ? '투표함' : '투표'}</button>
+                <div><div className="bold" style={{ fontSize: 18 }}>{x.name}</div><div className="small muted">{x.why}</div></div>
+                <button className={`btn sm ${s.myVote === x.id ? '' : 'soft'}`} onClick={() => vote(x.id)}>{s.myVote === x.id ? '투표함' : '투표'}</button>
               </div>
               <div className="row"><div className="bar" style={{ flex: 1 }}><i style={{ width: `${total ? (v / total) * 100 : 0}%` }} /></div><span className="small num" style={{ width: 40, textAlign: 'right' }}>{v}표</span></div>
               <NameTag p={x.by} size={24} />

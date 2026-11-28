@@ -11,7 +11,7 @@ function Photos({ n }: { n: number }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(n, 3)}, 1fr)`, gap: 6 }}>
       {Array.from({ length: Math.min(n, 3) }, (_, i) => (
-        <div key={i} style={{ aspectRatio: '1', borderRadius: 16, background: ['var(--peach)', 'var(--sky)', 'linear-gradient(150deg,#dff3ea,#f3fbf7)'][i], display: 'grid', placeItems: 'center', color: 'var(--muted)' }}>
+        <div key={i} style={{ aspectRatio: '1', borderRadius: 16, background: 'var(--sunk)', display: 'grid', placeItems: 'center', color: 'var(--muted)' }}>
           <Icon name="photo" />
         </div>
       ))}
@@ -31,7 +31,7 @@ function PostCard({ post }: { post: Post }) {
     <article className="card stack">
       <div className="row between">
         <NameTag p={post.by} meta={post.gyoje ? `${post.gyoje.date.slice(5).replace('-', '/')} 토요교제` : post.prayer ? post.prayer.source : timeAgo(post.at)} />
-        {post.kind === 'notice' && <span className="tag gold">공지</span>}
+        {post.kind === 'notice' && <span className="tag blue">공지</span>}
       </div>
       {post.title && post.kind !== 'gyoje' && <div className="bold" style={{ fontSize: 16 }}>{post.title}</div>}
       {post.photos ? <Photos n={post.photos} /> : null}
@@ -45,7 +45,7 @@ function PostCard({ post }: { post: Post }) {
           <button className="react" aria-pressed={liked} onClick={() => toggleLike(post.id)}><Icon name="heart" /> {post.kind === 'notice' ? '아멘' : '좋아요'} {post.likes + (liked ? 1 : 0)}</button>
         )}
         {post.kind !== 'notice' && <button className="react" onClick={() => setOpen((o) => !o)}><Icon name="comment" /> 댓글 {post.comments.length}</button>}
-        {post.prayer?.answered && <span className="tag mint">응답됐어요</span>}
+        {post.prayer?.answered && <span className="tag green">응답됐어요</span>}
         {post.kind === 'prayer' && post.by.userid === me.userid && (
           <button className="react" onClick={() => markAnswered(post.id)}>{post.prayer!.answered ? '응답 표시 취소' : '응답됐어요로 바꾸기'}</button>
         )}
@@ -96,8 +96,8 @@ export function Board() {
         <Link to="/gyoje/write" className="btn full"><Icon name="pen" /> 이번 주 교제록 쓰기</Link>
       )}
       {tab === 'gyoje' && s.pendingGyoje && u.role !== 'student' && (
-        <div className="card flat stack" style={{ borderColor: 'var(--gold)' }}>
-          <span className={`tag ${s.pendingGyoje.gyoje!.status === 'revise' ? 'warm' : 'gold'}`} style={{ alignSelf: 'flex-start' }}>
+        <div className="card flat stack" style={{ borderColor: 'var(--accent)' }}>
+          <span className={`tag ${s.pendingGyoje.gyoje!.status === 'revise' ? 'red' : 'blue'}`} style={{ alignSelf: 'flex-start' }}>
             {s.pendingGyoje.gyoje!.status === 'revise' ? '수정 요청됨' : '교사 승인 대기'}
           </span>
           <div className="small">{s.pendingGyoje.title} · {s.pendingGyoje.by.name}</div>
@@ -129,7 +129,7 @@ export function Board() {
               {a.reply ? <div className="small"><b>보낸 답장</b> {a.reply}</div> : (
                 <form className="row" onSubmit={(e) => { e.preventDefault(); const r = replies[a.id]?.trim(); if (r) { replyAnon(a.id, r); toast('학생에게 답장을 보냈어요'); } }}>
                   <input className="input" placeholder="학생에게 답장" value={replies[a.id] ?? ''} onChange={(e) => setReplies({ ...replies, [a.id]: e.target.value })} aria-label="답장" />
-                  <button className="btn sm blue">보내기</button>
+                  <button className="btn sm">보내기</button>
                 </form>
               )}
             </div>

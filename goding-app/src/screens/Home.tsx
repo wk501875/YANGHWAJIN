@@ -1,20 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CLASSES, SCORES, STUDENTS } from '../api/mock';
-import { useApp, useDerived } from '../store/AppStore';
+import { personOf, useApp, useDerived } from '../store/AppStore';
 import { dateKey, readingFor } from '../lib/mccheyne';
 import { fmt1, rank, studyScore, wordScore, wordScoreWithOneMore } from '../lib/scoring';
 import { Icon } from '../components/Icon';
 import { className, nameLabel, WEEKDAYS } from '../components/ui';
-import { ClassChip, classColor, Flame, Ring } from '../components/fun';
-import { personOf } from '../store/AppStore';
 
-function greeting(h: number) {
-  if (h < 5) return '아직 안 잤어요?';
-  if (h < 12) return '좋은 아침!';
-  if (h < 18) return '오늘도 화이팅!';
-  return '오늘 하루 수고했어요';
-}
+const READ_BADGES = [10, 30, 50, 100, 200, 300, 365];
 
 export function Home() {
   const { s, toast } = useApp();
@@ -25,153 +18,108 @@ export function Home() {
   const now = new Date();
   const chapters = readingFor(now);
   const doneIdx = s.readDone[dateKey(now)] ?? [];
-  const firstOpen = Math.max(0, chapters.findIndex((_, i) => !doneIdx.includes(i)));
+  const next = chapters.findIndex((_, i) => !doneIdx.includes(i));
   const myClass = SCORES.find((c) => c.classId === u.classId);
   const ranked = kind === 'word'
     ? rank(SCORES, wordScore, (x) => x.participatingRead).map((x) => [x.classId, wordScore(x)] as const)
     : rank(SCORES, studyScore, (x) => x.participatingStudy).map((x) => [x.classId, studyScore(x)] as const);
-  const top = ranked[0]?.[1] ?? 1;
-  const classMembers = CLASSES.find((c) => c.id === u.classId)?.members ?? 7;
-  const classDoneToday = Math.min(classMembers, 5);
-  const birthday = STUDENTS[3];
-  const day = now.getDay();
+  const members = CLASSES.find((c) => c.id === u.classId)?.members ?? 0;
+  const readToday = Math.min(members, 5);
+  const nextBadge = READ_BADGES.find((n) => n > streak);
   const me = nameLabel(personOf(u));
+  const birthday = STUDENTS[3];
 
   return (
     <main className="page">
       <div className="topbar">
-        <div>
-          <div className="eyebrow">{now.getMonth() + 1}월 {now.getDate()}일 {WEEKDAYS[day]}요일</div>
-          <h1 className="display" style={{ fontSize: 26 }}>{greeting(now.getHours())}<br /><b style={{ fontWeight: 700 }}>{u.username.length > 2 ? u.username.slice(1) : u.username}</b>{u.title ? ` ${u.title}님` : ''}</h1>
-        </div>
-        <div className="row" style={{ gap: 8 }}>
-          <span className="glass" style={{ background: '#fff', color: 'var(--ink)', boxShadow: 'var(--shadow)', display: 'inline-flex', alignItems: 'center', gap: 4, padding: '8px 12px' }}>
-            <Flame size={18} /> <b className="num">{streak}</b>
-          </span>
-          <Link to="/more/calendar" className="circle-btn" aria-label="고등부 달력"><Icon name="calendar" /></Link>
-        </div>
+        <span className="title">고등부</span>
+        <span className="small muted">{me.main}{me.sub ? ` · ${me.sub}` : ''}</span>
       </div>
 
-      {/* 오늘의 맥체인 */}
-      <section className="hero">
+      <section className="card stack" style={{ gap: 14 }}>
         <div className="row between">
-          <span className="glass">오늘의 맥체인</span>
-          <span className="glass"><Flame size={14} /> 연속 {streak}일</span>
+          <span className="label">오늘의 맥체인</span>
+          <span className="tiny muted">{now.getMonth() + 1}월 {now.getDate()}일 {WEEKDAYS[now.getDay()]}</span>
         </div>
-        <div className="row" style={{ gap: 18, margin: '16px 0 18px', alignItems: 'center' }}>
-          <Ring value={doneToday} max={4}>
-            <div>
-              <div className="num" style={{ fontSize: 40, fontWeight: 900 }}>{doneToday}<span style={{ fontSize: 18, opacity: .8 }}>/4</span></div>
-              <div style={{ fontSize: 12, opacity: .85 }}>{doneToday >= 4 ? '완료!' : '장 읽음'}</div>
-            </div>
-          </Ring>
-          <div className="stack" style={{ gap: 6, minWidth: 0 }}>
-            {chapters.map((c, i) => (
-              <div key={c.ref} className="row" style={{ gap: 8, opacity: doneIdx.includes(i) ? .65 : 1 }}>
-                <span style={{ width: 18, height: 18, borderRadius: 6, background: doneIdx.includes(i) ? '#fff' : 'rgb(255 255 255 / .25)', color: '#8b5cf6', display: 'grid', placeItems: 'center', flex: 'none' }}>
-                  {doneIdx.includes(i) && <Icon name="check" size={12} stroke={3.5} />}
-                </span>
-                <span style={{ fontFamily: 'var(--serif)', fontSize: 16, textDecoration: doneIdx.includes(i) ? 'line-through' : undefined }}>{c.ref}</span>
-              </div>
-            ))}
-          </div>
+        <div className="row" style={{ alignItems: 'baseline', gap: 6 }}>
+          <span className="big num">{doneToday}</span>
+          <span style={{ fontSize: 20, color: '#8b95a1', fontWeight: 600 }}>/ 4장</span>
         </div>
-        <button className="btn full" onClick={() => nav(doneToday >= 4 ? '/bible' : `/read/${firstOpen}`)}>
-          <Icon name="book" /> {doneToday >= 4 ? '오늘 다 읽었어요! 다시 보기' : doneToday === 0 ? '오늘 말씀 시작하기' : `이어서 읽기 · ${4 - doneToday}장 남음`}
+        <div className="segbar" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }} aria-hidden="true">
+          {chapters.map((c, i) => <span key={c.ref} className={doneIdx.includes(i) ? 'on' : ''} />)}
+        </div>
+        <div className="small muted">
+          {next === -1 ? '오늘 4장을 모두 읽었어요' : <>다음 읽을 장 · <b style={{ color: 'var(--ink)', fontWeight: 600 }}>{chapters[next].ref}</b></>}
+        </div>
+        <button className="btn full" onClick={() => nav(next === -1 ? '/bible' : `/read/${next}`)}>
+          {next === -1 ? '오늘 읽은 말씀 보기' : doneToday === 0 ? '읽기 시작' : '이어서 읽기'}
         </button>
       </section>
 
       <div className="grid2">
-        <Link to="/study" className="card" style={{ textDecoration: 'none', color: '#fff', background: 'var(--night)', minHeight: 132, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div className="row between"><span className="small" style={{ opacity: .7 }}>오늘 공부</span>{s.study.runningSince && <span className="tag" style={{ background: 'rgb(163 230 53 / .2)', color: 'var(--lime)' }}>● 공부 중</span>}</div>
-          <div className="num" style={{ fontSize: 28, fontWeight: 900, letterSpacing: '-0.02em' }}>{Math.floor(studySec / 3600)}<small style={{ fontSize: 14, opacity: .7 }}>시간 </small>{Math.floor((studySec % 3600) / 60)}<small style={{ fontSize: 14, opacity: .7 }}>분</small></div>
-          <span className="small" style={{ opacity: .85 }}>타이머 열기 ›</span>
+        <Link to="/more/badges" className="card tight stack" style={{ gap: 6, textDecoration: 'none', color: 'inherit' }}>
+          <span className="small muted">연속 읽기</span>
+          <span className="mid num">{streak}일</span>
+          <span className="tiny blue bold">{nextBadge ? `${nextBadge === 365 ? '1년' : `${nextBadge}일`} 배지까지 ${nextBadge - streak}일` : '연속 배지 모두 받음'}</span>
         </Link>
-        <section className="card" style={{ minHeight: 132, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-          <div className="small muted">이번 주</div>
-          <div className="row" style={{ gap: 5, justifyContent: 'space-between' }} aria-label="이번 주 읽은 날">
-            {['월', '화', '수', '목', '금', '토', '일'].map((d, i) => {
-              const idx = (day + 6) % 7;
-              const on = i < idx || (i === idx && doneToday >= 4);
-              return (
-                <span key={d} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, fontSize: 11, color: i === idx ? 'var(--ink)' : 'var(--muted)', fontWeight: i === idx ? 800 : 500 }}>
-                  <span style={{ width: 22, height: 22, borderRadius: 8, display: 'grid', placeItems: 'center', background: on ? 'linear-gradient(135deg,#ff9f1c,#ff4f1f)' : i === idx ? '#fff' : 'var(--sunk)', boxShadow: i === idx && !on ? 'inset 0 0 0 2px #ff9f1c' : undefined }}>
-                    {on && <Flame size={14} />}
-                  </span>{d}
-                </span>
-              );
-            })}
-          </div>
-          <div className="small"><b>{me.main}</b></div>
-        </section>
+        <Link to="/study" className="card tight stack" style={{ gap: 6, textDecoration: 'none', color: 'inherit' }}>
+          <span className="small muted">오늘 공부</span>
+          <span className="mid num">{Math.floor(studySec / 3600)}시간 {Math.floor((studySec % 3600) / 60)}분</span>
+          <span className="tiny muted">{s.study.runningSince ? <b className="blue">공부 중</b> : '타이머 열기 ›'}</span>
+        </Link>
       </div>
 
-      {/* 우리 분반 */}
-      <section className="card stack" style={{ borderTop: `4px solid ${classColor(u.classId)}` }}>
-        <div className="row between">
-          <div className="row" style={{ gap: 8 }}><ClassChip id={u.classId} name={className(u.classId) || '고등부'} /><b>오늘 맥체인</b></div>
-          <span className="small muted num">{classDoneToday} / {classMembers}명</span>
-        </div>
-        <div className="row" style={{ gap: 6 }} aria-hidden="true">
-          {Array.from({ length: classMembers }, (_, i) => (
-            <span key={i} style={{ flex: 1, aspectRatio: '1', maxWidth: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', background: i < classDoneToday ? classColor(u.classId) : 'var(--sunk)', color: '#fff' }}>
-              {i < classDoneToday && <Icon name="check" size={14} stroke={3} />}
-            </span>
-          ))}
-        </div>
-        <button className="btn brand" onClick={() => toast(`아직 안 읽은 ${classMembers - classDoneToday}명에게 알림을 보냈어요`)}>
-          <Icon name="megaphone" /> {classMembers - classDoneToday}명 남았어요! 분반에 알리기
-        </button>
-        <span className="tiny muted">누가 눌렀는지는 비밀이에요. 아직 안 읽은 분반 친구 모두에게 가요.</span>
-      </section>
+      {u.classId && (
+        <section className="card stack">
+          <div className="row between">
+            <h3>{className(u.classId)} 오늘</h3>
+            <span className="small muted num">{readToday} / {members}명 읽음</span>
+          </div>
+          <div className="bar"><i style={{ width: `${members ? (readToday / members) * 100 : 0}%` }} /></div>
+          <button className="btn soft" onClick={() => toast(`아직 안 읽은 ${members - readToday}명에게 알림을 보냈어요`)}>
+            아직 안 읽은 {members - readToday}명에게 알리기
+          </button>
+          <span className="tiny muted">누가 보냈는지는 표시되지 않아요.</span>
+        </section>
+      )}
 
-      {/* 분반 레이스 */}
-      <div className="section-title">11월 분반 레이스 <small>마감 D-3</small></div>
-      <section className="card stack">
-        <div className="seg" role="group" aria-label="부문">
-          <button aria-pressed={kind === 'word'} onClick={() => setKind('word')}>📖 말씀왕</button>
-          <button aria-pressed={kind === 'study'} onClick={() => setKind('study')}>✏️ 열공왕</button>
+      <section className="card stack" style={{ gap: 8 }}>
+        <div className="row between" style={{ marginBottom: 4 }}>
+          <h3>11월 분반 레이스</h3>
+          <span className="tiny muted">D-3</span>
         </div>
-        <div className="race" key={kind}>
-          {ranked.map(([id, score], i) => (
-            <div key={id} className="race-row">
-              <span className={`medal-no n${i + 1}`}>{i + 1}</span>
-              <div className="race-track" style={{ outline: id === u.classId ? `2px solid ${classColor(id)}` : undefined, outlineOffset: 2 }}>
-                <div className="race-fill" style={{ width: `${Math.max(34, (score / top) * 100)}%`, background: classColor(id), animationDelay: `${i * 0.08}s` }}>
-                  <span>{className(id)}{id === u.classId ? ' · 우리' : ''}</span><span className="num">{fmt1(score)}</span>
-                </div>
-              </div>
-            </div>
-          ))}
+        <div className="seg" role="group" aria-label="부문" style={{ marginBottom: 6 }}>
+          <button aria-pressed={kind === 'word'} onClick={() => setKind('word')}>말씀왕</button>
+          <button aria-pressed={kind === 'study'} onClick={() => setKind('study')}>열공왕</button>
         </div>
+        {ranked.map(([id, score], i) => (
+          <div key={id} className={`rank-row ${id === u.classId ? 'mine' : ''}`}>
+            <span className={`rank-no ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
+            <span style={{ flex: 1 }}>{className(id)}{id === u.classId ? ' · 우리' : ''}</span>
+            <span className="num" style={{ fontWeight: 600 }}>{fmt1(score)}점</span>
+          </div>
+        ))}
         {kind === 'word' && myClass && (
-          <div className="small" style={{ background: 'var(--brand-soft)', borderRadius: 16, padding: '12px 14px' }}>
-            우리 분반 평균 {myClass.avgChapters}장 · 공유 {myClass.avgShares}회 · 참여 {myClass.participatingRead}/{myClass.members}명<br />
-            <b style={{ color: 'var(--pink)' }}>한 명만 더 참여하면 {fmt1(wordScoreWithOneMore(myClass))}점으로 올라가요!</b>
+          <div className="small" style={{ color: 'var(--ink-2)', borderTop: '1px solid var(--sunk)', paddingTop: 12, marginTop: 4 }}>
+            한 명만 더 참여하면 <b className="blue">{fmt1(wordScoreWithOneMore(myClass))}점</b>으로 올라가요
           </div>
         )}
-        {kind === 'study' && <div className="tiny muted">점수 = 1인 평균 공부 시간 × 참여 비율</div>}
+        {kind === 'study' && <div className="tiny muted" style={{ paddingTop: 4 }}>점수 = 1인 평균 공부 시간 × 참여 비율</div>}
       </section>
 
-      {/* 오늘 소식 */}
-      <div className="section-title">오늘의 소식</div>
-      <section className="card row" style={{ background: 'linear-gradient(135deg,#fff3c4,#ffe0ec)' }}>
-        <span style={{ fontSize: 34 }} aria-hidden="true">🎂</span>
-        <div style={{ flex: 1 }}>
-          <div className="bold">{birthday.who.name}의 생일이에요</div>
-          <div className="small"><ClassChip id={birthday.who.classId} name={className(birthday.who.classId)} /></div>
+      <section className="card" style={{ padding: '6px 20px' }}>
+        <Link to="/board" className="list-row">
+          <span style={{ flex: 1 }}><span className="tiny muted">공지</span><br /><span className="name">12월 겨울 수련회 신청 안내</span></span>
+          <Icon name="next" size={18} />
+        </Link>
+        <Link to="/board?tab=prayer" className="list-row">
+          <span style={{ flex: 1 }}><span className="tiny muted">오늘 생일</span><br /><span className="name">{birthday.who.name}</span> <span className="name-sub">· {className(birthday.who.classId)}</span></span>
+          <Icon name="next" size={18} />
+        </Link>
+        <div className="list-row">
+          <span style={{ flex: 1 }}><span className="tiny muted">이번 주 시험</span><br /><span className="small">고1형제A 4명 · 고2자매A 3명 · 고3형제A 5명</span></span>
         </div>
-        <Link to="/board" className="btn sm white">축하하기</Link>
       </section>
-      <section className="card row" style={{ background: 'linear-gradient(135deg,#e0ebff,#ede4ff)' }}>
-        <span style={{ fontSize: 30 }} aria-hidden="true">📚</span>
-        <div className="small" style={{ flex: 1 }}><b>이번 주 시험 보는 친구들</b><br />고1형제A 4명 · 고2자매A 3명 · 고3형제A 5명</div>
-      </section>
-      <Link to="/board" className="card" style={{ textDecoration: 'none', color: 'inherit' }}>
-        <span className="tag gold">📢 공지</span>
-        <div className="bold" style={{ marginTop: 8 }}>12월 겨울 수련회 신청 안내</div>
-        <div className="small muted">12월 14일(주일)까지 분반 선생님께 신청해 주세요.</div>
-      </Link>
     </main>
   );
 }

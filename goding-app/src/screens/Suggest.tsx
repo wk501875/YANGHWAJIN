@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon';
 import { NameTag, PageHead } from '../components/ui';
 
 const STATUS: Record<Suggestion['status'], [string, string]> = {
-  new: ['접수됨', ''], review: ['검토 중', 'gold'], building: ['만드는 중', 'blue'], done: ['완성', 'mint'], declined: ['어려워요', 'warm'],
+  new: ['접수됨', ''], review: ['검토 중', ''], building: ['만드는 중', 'blue'], done: ['완성', 'green'], declined: ['어려워요', 'red'],
 };
 
 export function Suggest() {

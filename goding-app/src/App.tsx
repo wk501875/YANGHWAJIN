@@ -33,11 +33,13 @@ function TabBar() {
   if (loc.pathname.startsWith('/read/') || loc.pathname === '/gyoje/write') return null;
   return (
     <nav className="tabbar" aria-label="메뉴">
-      {TABS.map((t) => (
-        <NavLink key={t.to} to={t.to} end={t.to === '/'} aria-label={t.label}>
-          {({ isActive }) => (<><Icon name={t.icon} />{isActive && <span>{t.label}</span>}</>)}
-        </NavLink>
-      ))}
+      <div className="in">
+        {TABS.map((t) => (
+          <NavLink key={t.to} to={t.to} end={t.to === '/'}>
+            <Icon name={t.icon} /><span>{t.label}</span>
+          </NavLink>
+        ))}
+      </div>
     </nav>
   );
 }
@@ -112,7 +114,6 @@ export function App() {
     <>
       <DemoBar />
       <div className="shell">
-        <div className="wash" />
         {body}
       </div>
       {s.hash && u?.approved && <TabBar />}

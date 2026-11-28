@@ -2,7 +2,7 @@ import { EVENTS } from '../api/mock';
 import { useApp } from '../store/AppStore';
 import { PageHead, WEEKDAYS } from '../components/ui';
 
-const SRC = { church: ['교회 일정', 'blue'], jbch: ['선교회', 'gold'], app: ['고등부', 'warm'] } as const;
+const SRC = { church: ['교회 일정', 'blue'], jbch: ['선교회', 'green'], app: ['고등부', ''] } as const;
 
 export function Calendar() {
   const { s } = useApp();

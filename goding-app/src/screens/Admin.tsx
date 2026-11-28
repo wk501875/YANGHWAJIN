@@ -35,8 +35,8 @@ export function Admin() {
       </div>
 
       {g && (
-        <section className="card stack" style={{ border: '1.5px solid var(--gold)' }}>
-          <div className="row between"><h3 style={{ margin: 0, fontSize: 15 }}>교제록 승인 · {g.title}</h3><span className="tag gold">대기</span></div>
+        <section className="card stack" style={{ border: '1.5px solid var(--accent)' }}>
+          <div className="row between"><h3 style={{ margin: 0, fontSize: 15 }}>교제록 승인 · {g.title}</h3><span className="tag blue">대기</span></div>
           <NameTag p={g.by} size={30} />
           <div className="small"><b>참석</b> {g.gyoje!.attend}/{g.gyoje!.total}명 · <b>말씀</b> {g.gyoje!.word}</div>
           <div className="small">{g.body}</div>
@@ -83,7 +83,7 @@ export function Admin() {
         <div className="row between small"><span>말씀왕 분반</span><b>{className(word.classId)} · {fmt1(wordScore(word))}점</b></div>
         <div className="row between small"><span>열공왕 분반</span><b>{className(study.classId)} · {fmt1(studyScore(study))}점</b></div>
         {u.role === 'admin'
-          ? <button className="btn" style={{ background: 'var(--gold)' }} onClick={() => toast('시상을 발표했어요 · 공지와 알림이 나갔어요')}>확인하고 발표하기</button>
+          ? <button className="btn" style={{ background: 'var(--accent)' }} onClick={() => toast('시상을 발표했어요 · 공지와 알림이 나갔어요')}>확인하고 발표하기</button>
           : <span className="tiny muted">발표는 주임 선생님이 확인 후 해요.</span>}
       </section>
     </main>

@@ -6,7 +6,6 @@ import { useApp } from '../store/AppStore';
 import { dateKey, readingFor } from '../lib/mccheyne';
 import { copyText, shareVerse } from '../lib/share';
 import { Icon } from '../components/Icon';
-import { confetti } from '../components/fun';
 
 const HL = { yellow: 'var(--hl-yellow)', mint: 'var(--hl-mint)', blue: 'var(--hl-blue)' } as const;
 
@@ -41,8 +40,7 @@ export function Reader() {
   function finish() {
     markRead(i);
     const left = chapters.findIndex((_, k) => k !== i && !(s.readDone[dateKey(new Date())] ?? []).includes(k));
-    if (left === -1) confetti();
-    toast(left === -1 ? '오늘 4장 완료! 대단해요 🎉' : '읽음으로 표시했어요');
+    toast(left === -1 ? '오늘 4장을 모두 읽었어요' : '읽음으로 표시했어요');
     if (left !== -1) nav(`/read/${left}`, { replace: true }); else nav('/bible');
   }
 
@@ -52,7 +50,7 @@ export function Reader() {
         <button className="circle-btn" onClick={() => nav('/bible')} aria-label="오늘의 읽기로"><Icon name="back" /></button>
         <div style={{ textAlign: 'center' }}>
           <div className="eyebrow">맥체인 {i + 1} / 4</div>
-          <div className="title" style={{ fontSize: 20 }}>{c.ref}</div>
+          <div className="title" style={{ fontSize: 18 }}>{c.ref}</div>
         </div>
         <span style={{ width: 44 }} />
       </div>
@@ -70,7 +68,7 @@ export function Reader() {
                 role="button" tabIndex={0}
                 onClick={() => setSel(v)}
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSel(v)}
-                style={{ background: sel?.code === v.code ? 'var(--warm-soft)' : h ? HL[h] : undefined, borderRadius: 4, padding: '1px 2px', cursor: 'pointer', textDecoration: sel?.code === v.code ? 'underline var(--warm) 2px' : undefined, textUnderlineOffset: 6, WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}
+                style={{ background: sel?.code === v.code ? 'var(--accent-soft)' : h ? HL[h] : undefined, borderRadius: 4, padding: '1px 2px', cursor: 'pointer', textDecoration: sel?.code === v.code ? 'underline var(--accent) 2px' : undefined, textUnderlineOffset: 6, WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone' }}
               >
                 <sup style={{ fontFamily: 'var(--sans)', fontSize: 11, color: 'var(--muted)', marginRight: 3 }}>{v.paragraph}</sup>
                 {v.sentence}
@@ -104,12 +102,12 @@ export function Reader() {
         </section>
       )}
 
-      <div className="tabbar" style={{ gap: 8 }}>
-        <button onClick={() => nav('/bible')} aria-label="목록"><Icon name="more" /></button>
-        <button aria-current={done ? undefined : 'page'} onClick={finish} disabled={done} style={{ padding: '0 22px' }}>
-          <Icon name="check" /> <span>{done ? '읽음' : '다 읽었어요'}</span>
-        </button>
-        <button onClick={() => nav(`/read/${(i + 1) % 4}`)} aria-label="다음 장"><Icon name="next" /></button>
+      <div className="actionbar">
+        <div className="in">
+          <button className="btn grey" onClick={() => nav('/bible')} aria-label="목록"><Icon name="more" /></button>
+          <button className="btn" style={{ flex: 1 }} onClick={finish} disabled={done}><Icon name="check" /> {done ? '읽음' : '다 읽었어요'}</button>
+          <button className="btn grey" onClick={() => nav(`/read/${(i + 1) % 4}`)} aria-label="다음 장"><Icon name="next" /></button>
+        </div>
       </div>
     </main>
   );

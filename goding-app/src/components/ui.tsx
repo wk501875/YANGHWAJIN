@@ -3,16 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import type { Person } from '../api/types';
 import { CLASSES } from '../api/mock';
 import { Icon } from './Icon';
-import { ClassChip } from './fun';
-
-const HUES = ['#ff9a6b', '#7aa2ff', '#4cc39a', '#c58bf2', '#f2b84b', '#ff7fa3', '#5bc0d6'];
-const hueOf = (s: string) => HUES[[...s].reduce((n, c) => n + c.charCodeAt(0), 0) % HUES.length];
 
 export const className = (id: string | null | undefined) => CLASSES.find((c) => c.id === id)?.name ?? '';
 
 export function Avatar({ name, src, size = 40 }: { name: string; src?: string; size?: number }) {
   return (
-    <span className="avatar" style={{ width: size, height: size, background: hueOf(name), fontSize: size * 0.4 }} aria-hidden="true">
+    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.38 }} aria-hidden="true">
       {src ? <img src={src} alt="" /> : name.slice(-2, -1) || name.slice(0, 1)}
     </span>
   );
@@ -31,7 +27,7 @@ export function NameTag({ p, size = 40, meta }: { p: Person; size?: number; meta
     <div className="row" style={{ minWidth: 0 }}>
       <Avatar name={p.name} size={size} />
       <div style={{ minWidth: 0 }}>
-        <div className="name row" style={{ gap: 6, flexWrap: 'wrap' }}>{l.main}{l.sub && <ClassChip id={p.classId} name={l.sub} />}</div>
+        <div className="name">{l.main}{l.sub && <span className="name-sub"> · {l.sub}</span>}</div>
         {meta && <div className="name-sub">{meta}</div>}
       </div>
     </div>

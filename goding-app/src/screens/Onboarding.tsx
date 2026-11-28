@@ -22,7 +22,7 @@ export function Onboarding() {
             {u.username} · {CLASSES.find((c) => c.id === u.classId)?.name}<br />
             선생님이 승인하면 알림으로 알려 드릴게요.
           </p>
-          {isMock && <button className="btn blue" onClick={() => setUser({ approved: true })}>개발 모드: 바로 승인</button>}
+          {isMock && <button className="btn" onClick={() => setUser({ approved: true })}>개발 모드: 바로 승인</button>}
           <button className="btn soft sm" onClick={() => setUser({ classId: null })}>분반 다시 고르기</button>
         </div>
       </main>

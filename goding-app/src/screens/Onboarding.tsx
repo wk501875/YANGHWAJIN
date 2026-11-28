@@ -40,12 +40,13 @@ export function Onboarding() {
         <h3 style={{ margin: 0, fontSize: 15 }}>내 분반을 골라 주세요</h3>
         <div className="grid2">
           {(s.classes.length ? s.classes : classList()).filter((c) => c.name.includes(u.sex)).map((c) => (
-            <button key={c.id} className="chip" aria-pressed={classId === c.id} onClick={() => setClassId(c.id)} style={{ padding: '14px 12px', borderRadius: 16 }}>
-              {c.name}
+            <button key={c.id} className="chip" aria-pressed={classId === c.id} onClick={() => setClassId(c.id)} style={{ padding: '12px', borderRadius: 14, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, whiteSpace: 'normal', textAlign: 'left', background: classId === c.id ? undefined : 'var(--sunk)' }}>
+              <span style={{ fontWeight: 600 }}>{c.name}</span>
+              {c.teacher && <span className="tiny" style={{ opacity: .75 }}>{c.teacher} 선생님</span>}
             </button>
           ))}
         </div>
-        <p className="tiny muted" style={{ margin: 0 }}>깨사모 성별({u.sex})에 맞는 분반만 보여요.</p>
+        <p className="tiny muted" style={{ margin: 0 }}>깨사모 성별({u.sex})에 맞는 분반만 보여요. 선생님은 담당 분반을 고르면 주임 선생님이 교사로 지정해 드려요.</p>
       </section>
 
       <section className="card stack">

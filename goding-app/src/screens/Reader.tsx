@@ -22,6 +22,8 @@ export function Reader() {
   const done = (s.readDone[dateKey(new Date())] ?? []).includes(i);
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+    setSel(null);
     setVerses(null);
     setErr('');
     jbch.getChapter(c.book, c.chapter).then(setVerses).catch((e) => setErr(e.message));

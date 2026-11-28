@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { Role } from './api/types';
-import { getMe, isMock } from './api/jbch';
+import { getMe, isMock, SessionExpired } from './api/jbch';
 import { useApp } from './store/AppStore';
 import { Icon } from './components/Icon';
 import { Login } from './screens/Login';
@@ -73,7 +73,7 @@ function useProfileSync() {
     const sync = () => getMe(s.hash!).then((me) => setUser({
       username: me.username, sex: me.sex, avatar: me.avatar, birth: me.birth,
       role: (me.role as Role) ?? 'student', classId: me.class_id ?? null, approved: !!me.approved, title: me.title ?? undefined,
-    })).catch(() => signOut());
+    })).catch((e) => { if (e instanceof SessionExpired) signOut(); /* offline or server hiccup: keep the user signed in */ });
     sync();
     const onVis = () => document.visibilityState === 'visible' && sync();
     document.addEventListener('visibilitychange', onVis);

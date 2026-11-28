@@ -13,7 +13,7 @@ const hms = (sec: number) => {
 };
 
 export function Study() {
-  const { s, startStudy, pauseStudy, takeBreakBible, addExam, toast } = useApp();
+  const { s, startStudy, pauseStudy, takeBreakBible, addExam, removeExam, toast } = useApp();
   const { studySec } = useDerived();
   const nav = useNavigate();
   const [, tick] = useState(0);
@@ -98,7 +98,12 @@ export function Study() {
           <div className="field"><label htmlFor="ex2">끝</label><input id="ex2" type="date" className="input" value={ex2} onChange={(e) => setEx2(e.target.value)} /></div>
         </div>
         <button className="btn soft" disabled={!ex1 || !ex2 || ex2 < ex1} onClick={() => { addExam(ex1, ex2); setEx1(''); setEx2(''); toast('시험 기간을 등록했어요. 그동안 연속 기록이 끊기지 않아요'); }}>시험 기간 등록</button>
-        {s.exams.map((e) => <div key={e.start} className="small"><span className="tag blue">등록됨</span> {e.start} ~ {e.end}</div>)}
+        {s.exams.map((e) => (
+          <div key={e.start + e.end} className="row between small">
+            <span><span className="tag blue">등록됨</span> {e.start.slice(5).replace('-', '/')} ~ {e.end.slice(5).replace('-', '/')}</span>
+            <button className="btn grey sm" onClick={() => { removeExam(e.start, e.end); toast('시험 기간을 지웠어요'); }}>삭제</button>
+          </div>
+        ))}
         <span className="tiny muted">등록하면 피드에 "이번 주 시험 보는 친구들"로 올라가요.</span>
       </section>
 

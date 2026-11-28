@@ -24,7 +24,7 @@ export function Badges() {
   const { streak } = useDerived();
   const next = READ.find((n) => n > streak);
   const hours = s.study.totalHours;
-  const earned = READ.filter((n) => streak >= n).length + HOURS.filter((n) => hours >= n).length + 1;
+  const earned = READ.filter((n) => streak >= n).length + HOURS.filter((n) => hours >= n).length + (s.study.breaks >= 100 ? 1 : 0);
 
   return (
     <main className="page">
@@ -45,7 +45,7 @@ export function Badges() {
         <div className="row between"><h3>공부</h3><span className="small muted">누적 {hours}시간</span></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 14 }}>
           {HOURS.map((n) => <Badge key={n} on={hours >= n} label={`${n}h`} sub={`누적 ${n}시간`} />)}
-          <Badge on label="7일" sub="7일 연속 공부" />
+          <Badge on={false} label="7일" sub="7일 연속 공부" />
           <Badge on={false} label="30일" sub="30일 연속 공부" />
           <Badge on={s.study.breaks >= 100} label="쉼표" sub={`쉬는 시간 성경 ${s.study.breaks}/100`} />
         </div>

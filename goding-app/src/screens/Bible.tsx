@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useApp, useDerived } from '../store/AppStore';
 import { dateKey, readingFor } from '../lib/mccheyne';
-import { Icon } from '../components/Icon';
+import { TILE_GRADIENTS } from '../components/fun';
 import { PageHead } from '../components/ui';
 
 export function Bible() {
@@ -15,23 +15,18 @@ export function Bible() {
     <main className="page">
       <PageHead eyebrow={`${now.getMonth() + 1}월 ${now.getDate()}일`} title="맥체인 성경읽기" right={<span className="tag warm num">{doneToday} / 4</span>} />
 
-      <section className="card" style={{ padding: '6px 18px' }}>
+      <div className="chap-grid">
         {chapters.map((c, i) => {
           const on = done.includes(i);
           return (
-            <Link key={c.ref} to={`/read/${i}`} className="list-row" style={{ textDecoration: 'none', color: 'inherit' }}>
-              <span style={{ width: 28, height: 28, borderRadius: 9, display: 'grid', placeItems: 'center', background: on ? 'var(--warm)' : 'var(--sunk)', color: '#fff' }}>
-                {on && <Icon name="check" size={16} stroke={3} />}
-              </span>
-              <span style={{ flex: 1 }}>
-                <span className="bold" style={{ fontFamily: 'var(--serif)', fontSize: 17, fontWeight: 400 }}>{c.ref}</span>
-                <span className="tiny muted" style={{ display: 'block' }}>{i < 2 ? '가정' : '개인'} 읽기</span>
-              </span>
-              <span className="small muted">{on ? '다시 읽기' : '읽기'} ›</span>
+            <Link key={c.ref} to={`/read/${i}`} className={`chap-tile ${on ? 'done' : ''}`} style={{ background: TILE_GRADIENTS[i] }}>
+              <span className="glass" style={{ alignSelf: 'flex-start' }}>{i < 2 ? '가정' : '개인'} {i + 1}</span>
+              <span className="t">{c.ref}</span>
+              <span className="small" style={{ opacity: .9 }}>{on ? '읽음 · 다시 보기' : '읽으러 가기 ›'}</span>
             </Link>
           );
         })}
-      </section>
+      </div>
 
       <div className="grid2">
         <section className="card"><div className="small muted">이번 달</div><div className="display num" style={{ fontSize: 26 }}>{monthChapters}장</div></section>

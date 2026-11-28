@@ -6,6 +6,7 @@ import { readingFor } from '../lib/mccheyne';
 import { fmt1, rank, studyScore } from '../lib/scoring';
 import { Icon } from '../components/Icon';
 import { className, NameTag, PageHead, Sheet } from '../components/ui';
+import { classColor, Ring } from '../components/fun';
 
 const hms = (sec: number) => {
   const t = Math.floor(sec);
@@ -40,36 +41,34 @@ export function Study() {
 
   const me = personOf(s.user!);
   const verse = readingFor(new Date())[3];
-  const bars = 36;
-  const filled = Math.round((Math.min(blockSec, STUDY_BLOCK_SEC) / STUDY_BLOCK_SEC) * bars);
 
   return (
     <main className="page">
       <PageHead eyebrow="함께 공부해요" title="공부 타이머" />
 
-      <section className="card stack" style={{ alignItems: 'center', padding: '24px 18px', background: 'var(--sky)' }}>
-        <div className="display num" style={{ fontFamily: 'var(--sans)', fontWeight: 800, fontSize: 52, letterSpacing: '-0.02em' }}>{hms(studySec)}</div>
-        <div className="small muted">{running ? '공부 중' : '오늘 공부한 시간'}</div>
-        <button
-          onClick={() => (running ? pauseStudy() : startStudy())}
-          aria-label={running ? '잠깐 멈추기' : '공부 시작'}
-          style={{ width: 76, height: 76, borderRadius: '50%', border: 0, background: 'var(--accent)', color: '#fff', display: 'grid', placeItems: 'center', boxShadow: '0 10px 24px rgb(47 107 255 / .35)', margin: '6px 0' }}
-        >
-          <Icon name={running ? 'pause' : 'play'} size={30} stroke={2.4} />
+      <section className="night stack" style={{ alignItems: 'center' }}>
+        {[[12, 18], [80, 10], [30, 70], [88, 60], [55, 30], [8, 85], [70, 88]].map(([x, y], i) => (
+          <span key={i} className="star" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${i * 0.35}s` }} />
+        ))}
+        <span className="glass">{running ? '● 집중하는 중' : '오늘 공부한 시간'}</span>
+        <Ring value={Math.min(blockSec, STUDY_BLOCK_SEC)} max={STUDY_BLOCK_SEC} size={220} stroke={14} color="url(#studyGrad)" track="rgb(255 255 255 / .1)">
+          <div>
+            <div className="num" style={{ fontSize: 40, fontWeight: 900, letterSpacing: '-0.02em' }}>{hms(studySec)}</div>
+            <div className="small muted">이번 1시간 {Math.floor(blockSec / 60)}분 / 60분</div>
+          </div>
+        </Ring>
+        <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
+          <defs><linearGradient id="studyGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ff7a59" /><stop offset=".5" stopColor="#ff4f8b" /><stop offset="1" stopColor="#8b5cf6" /></linearGradient></defs>
+        </svg>
+        <button className={`glow-btn ${running ? 'on' : ''}`} onClick={() => (running ? pauseStudy() : startStudy())} aria-label={running ? '잠깐 멈추기' : '공부 시작'}>
+          <Icon name={running ? 'pause' : 'play'} size={32} stroke={2.4} />
         </button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 3, height: 40, width: '100%' }} aria-hidden="true">
-          {Array.from({ length: bars }, (_, i) => (
-            <i key={i} style={{ flex: 1, borderRadius: 2, height: `${30 + ((i * 37) % 70)}%`, background: i < filled ? 'var(--accent)' : 'rgb(20 20 20 / .12)' }} />
-          ))}
-        </div>
-        <div className="row between tiny muted" style={{ width: '100%' }}>
-          <span>이번 1시간 {Math.floor(blockSec / 60)}분</span><span>60분마다 쉬는 시간</span>
-        </div>
-        <button className="btn soft sm" onClick={() => { pauseStudy(); setBreakOpen(true); }}>쉬는 시간 미리보기</button>
+        <div className="small muted" style={{ textAlign: 'center' }}>60분이 차면 쉬는 시간! 성경을 펼쳐야 다음 공부가 이어져요</div>
+        <button className="btn sm" style={{ background: 'rgb(255 255 255 / .12)' }} onClick={() => { pauseStudy(); setBreakOpen(true); }}>쉬는 시간 미리보기</button>
       </section>
 
       <section className="card">
-        <div className="card-head"><h3><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--mint)', marginRight: 8 }} />지금 공부 중 {STUDYING_NOW.length + (running ? 1 : 0)}명</h3></div>
+        <div className="card-head"><h3><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: '#22c55e', marginRight: 8, boxShadow: '0 0 0 4px rgb(34 197 94 / .2)' }} />지금 공부 중 {STUDYING_NOW.length + (running ? 1 : 0)}명</h3></div>
         {running && <div className="list-row"><NameTag p={me} size={34} /><span className="num muted small" style={{ marginLeft: 'auto' }}>{Math.floor(studySec / 60)}분</span></div>}
         {STUDYING_NOW.map(({ who, minutes }) => (
           <div key={who.userid} className="list-row"><NameTag p={who} size={34} /><span className="num muted small" style={{ marginLeft: 'auto' }}>{Math.floor(minutes / 60)}:{String(minutes % 60).padStart(2, '0')}</span></div>
@@ -92,7 +91,7 @@ export function Study() {
             : rank(SCORES, studyScore, (x) => x.participatingStudy).map((c, i) => (
               <div key={c.classId} className="list-row" style={{ fontWeight: c.classId === s.user!.classId ? 700 : 400 }}>
                 <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--gold)' : 'var(--muted)' }}>{i + 1}</span>
-                <span style={{ flex: 1 }}>{className(c.classId)}</span>
+                <span style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: classColor(c.classId) }} />{className(c.classId)}</span>
                 <span className="small muted num">평균 {c.avgStudyHours}h · 참여 {c.participatingStudy}/{c.members}</span>
                 <span className="num" style={{ width: 54, textAlign: 'right' }}>{fmt1(studyScore(c))}</span>
               </div>))}

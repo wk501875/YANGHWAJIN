@@ -6,6 +6,7 @@ import { useApp } from '../store/AppStore';
 import { dateKey, readingFor } from '../lib/mccheyne';
 import { copyText, shareVerse } from '../lib/share';
 import { Icon } from '../components/Icon';
+import { confetti } from '../components/fun';
 
 const HL = { yellow: 'var(--hl-yellow)', mint: 'var(--hl-mint)', blue: 'var(--hl-blue)' } as const;
 
@@ -40,7 +41,8 @@ export function Reader() {
   function finish() {
     markRead(i);
     const left = chapters.findIndex((_, k) => k !== i && !(s.readDone[dateKey(new Date())] ?? []).includes(k));
-    toast(left === -1 ? '오늘 4장을 모두 읽었어요!' : '읽음으로 표시했어요');
+    if (left === -1) confetti();
+    toast(left === -1 ? '오늘 4장 완료! 대단해요 🎉' : '읽음으로 표시했어요');
     if (left !== -1) nav(`/read/${left}`, { replace: true }); else nav('/bible');
   }
 

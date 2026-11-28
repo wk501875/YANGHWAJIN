@@ -4,13 +4,18 @@ import { PageHead } from '../components/ui';
 const READ = [10, 30, 50, 100, 200, 300, 365];
 const HOURS = [10, 50, 100, 300, 500, 1000];
 
+const GRADS = {
+  warm: ['linear-gradient(135deg,#ffb36b,#ff4f8b)', 'linear-gradient(135deg,#ff8a5c,#ff3d6e)', 'linear-gradient(135deg,#ffc83d,#ff7a1a)'],
+  blue: ['linear-gradient(135deg,#7dd3fc,#3b82f6)', 'linear-gradient(135deg,#a78bfa,#6d28d9)', 'linear-gradient(135deg,#5eead4,#0d9488)'],
+};
+
+
 function Medal({ label, sub, on, tone }: { label: string; sub: string; on: boolean; tone: 'warm' | 'blue' }) {
-  const c = tone === 'warm' ? ['var(--warm)', 'var(--warm-soft)'] : ['var(--accent)', 'var(--accent-soft)'];
+  const bg = GRADS[tone][[...label].reduce((n, c) => n + c.charCodeAt(0), 0) % 3];
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center' }}>
-      <span style={{ width: 62, height: 62, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 15,
-        background: on ? c[1] : 'var(--sunk)', color: on ? c[0] : 'var(--muted)', border: `2px solid ${on ? c[0] : 'var(--line)'}` }}>{label}</span>
-      <span className="tiny" style={{ color: on ? 'var(--ink)' : 'var(--muted)' }}>{sub}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center' }}>
+      <span className={`sticker ${on ? '' : 'locked'}`} style={{ background: bg }}>{on ? label : '?'}</span>
+      <span className="tiny" style={{ color: on ? 'var(--ink)' : 'var(--muted)', fontWeight: on ? 700 : 400 }}>{sub}</span>
     </div>
   );
 }
@@ -23,6 +28,11 @@ export function Badges() {
   return (
     <main className="page">
       <PageHead back title="내 배지" />
+      <section className="hero" style={{ textAlign: 'center' }}>
+        <div style={{ fontSize: 44 }} aria-hidden="true">🏅</div>
+        <div className="display" style={{ fontSize: 24 }}>모은 배지 {READ.filter((n) => streak >= n).length + HOURS.filter((n) => hours >= n).length + 1}개</div>
+        <div className="small" style={{ opacity: .9 }}>{next ? `${next}일 연속까지 ${next - streak}일 남았어요` : '맥체인 연속 배지를 모두 모았어요!'}</div>
+      </section>
       <section className="card stack">
         <div className="row between"><h3 style={{ margin: 0, fontSize: 15 }}>맥체인</h3><span className="small muted">연속 {streak}일{next ? ` · ${next}일까지 ${next - streak}일` : ''}</span></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>

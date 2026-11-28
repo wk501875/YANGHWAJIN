@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Person } from '../api/types';
 import { CLASSES } from '../api/mock';
 import { Icon } from './Icon';
+import { ClassChip } from './fun';
 
 const HUES = ['#ff9a6b', '#7aa2ff', '#4cc39a', '#c58bf2', '#f2b84b', '#ff7fa3', '#5bc0d6'];
 const hueOf = (s: string) => HUES[[...s].reduce((n, c) => n + c.charCodeAt(0), 0) % HUES.length];
@@ -30,7 +31,7 @@ export function NameTag({ p, size = 40, meta }: { p: Person; size?: number; meta
     <div className="row" style={{ minWidth: 0 }}>
       <Avatar name={p.name} size={size} />
       <div style={{ minWidth: 0 }}>
-        <div className="name">{l.main}{l.sub && <span className="name-sub" style={{ fontWeight: 500 }}> · {l.sub}</span>}</div>
+        <div className="name row" style={{ gap: 6, flexWrap: 'wrap' }}>{l.main}{l.sub && <ClassChip id={p.classId} name={l.sub} />}</div>
         {meta && <div className="name-sub">{meta}</div>}
       </div>
     </div>

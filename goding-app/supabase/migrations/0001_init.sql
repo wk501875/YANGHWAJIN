@@ -305,3 +305,7 @@ create trigger profiles_role_guard before update on profiles for each row execut
 insert into storage.buckets (id, name, public) values ('photos', 'photos', false) on conflict do nothing;
 create policy "photos read" on storage.objects for select using (bucket_id = 'photos' and is_member());
 create policy "photos upload" on storage.objects for insert with check (bucket_id = 'photos' and my_role() in ('officer', 'teacher', 'admin'));
+
+-- The score view reads through the caller's permissions (members only), never as its owner.
+alter view class_scores set (security_invoker = true);
+revoke all on class_scores from anon;

@@ -9,6 +9,7 @@ import { dateKey } from '../lib/mccheyne';
 
 export const STUDY_BLOCK_SEC = 60 * 60; // 1시간마다 쉬는 시간
 export const STUDY_DAILY_CAP_SEC = 12 * 60 * 60;
+export const STUDY_AWAY_GRACE_MS = 10 * 60 * 1000; // leaving the app longer than this stops the timer at the moment you left
 
 interface State {
   hash: string | null;
@@ -18,7 +19,7 @@ interface State {
   streakBase: number; // days before the first local record
   sharedOn: Record<string, true>;
   highlights: Record<string, 'yellow' | 'mint' | 'blue'>;
-  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number };
+  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number; lastSeen?: number; resumePending?: boolean };
   exams: Array<{ start: string; end: string }>;
   liked: Record<string, true>;
   prayed: Record<string, true>;
@@ -130,19 +131,25 @@ function useStoreValue() {
       });
     },
 
-    startStudy() { update((p) => ({ study: { ...p.study, runningSince: Date.now(), blockStart: p.study.blockStart || 0 } })); },
-    pauseStudy() {
+    startStudy() { update((p) => ({ study: { ...p.study, runningSince: Date.now(), lastSeen: Date.now(), resumePending: false, blockStart: p.study.blockStart || 0 } })); },
+    /** Stop the timer. `at` = when to stop counting (defaults to now); never counts past the end of the current hour. */
+    pauseStudy(at?: number) {
       update((p) => {
         if (!p.study.runningSince) return {};
-        const add = (Date.now() - p.study.runningSince) / 1000;
+        const end = Math.max(p.study.runningSince, at ?? Date.now());
+        const add = Math.min((end - p.study.runningSince) / 1000, Math.max(0, STUDY_BLOCK_SEC - p.study.blockStart));
         const todaySec = Math.min(STUDY_DAILY_CAP_SEC, p.study.todaySec + add);
         const counted = todaySec - p.study.todaySec;
         return { study: { ...p.study, runningSince: null, todaySec, blockStart: p.study.blockStart + add, totalHours: Math.round((p.study.totalHours + counted / 3600) * 10) / 10 } };
       });
     },
+    /** Called every few seconds while the timer runs and the app is on screen. */
+    heartbeat() { update((p) => (p.study.runningSince ? { study: { ...p.study, lastSeen: Date.now() } } : {})); },
     takeBreakBible() {
-      update((p) => ({ study: { ...p.study, breaks: p.study.breaks + 1, blockStart: 0, runningSince: p.study.runningSince ? Date.now() : null } }));
+      update((p) => ({ study: { ...p.study, breaks: p.study.breaks + 1, blockStart: 0, runningSince: null, resumePending: true } }));
     },
+    resumeStudy() { update((p) => ({ study: { ...p.study, runningSince: Date.now(), lastSeen: Date.now(), resumePending: false } })); },
+    dismissResume() { update((p) => ({ study: { ...p.study, resumePending: false } })); },
     addExam(start: string, end: string) { update((p) => ({ exams: [...p.exams, { start, end }] })); },
     removeExam(start: string, end: string) { update((p) => ({ exams: p.exams.filter((e) => !(e.start === start && e.end === end)) })); },
 

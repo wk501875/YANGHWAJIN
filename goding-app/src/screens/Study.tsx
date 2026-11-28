@@ -47,6 +47,7 @@ export function Study() {
 
       <section className="card stack" style={{ gap: 14 }}>
         <span className="label">{running ? '공부 중' : '오늘 공부한 시간'}</span>
+        {s.study.resumePending && <button className="btn soft" onClick={() => startStudy()}>쉬는 시간 끝 · 다음 1시간 시작</button>}
         <span className="num" style={{ fontSize: 48, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1 }}>{hms(studySec)}</span>
         <div className="stack" style={{ gap: 6 }}>
           <div className="bar"><i style={{ width: `${(Math.min(blockSec, STUDY_BLOCK_SEC) / STUDY_BLOCK_SEC) * 100}%` }} /></div>
@@ -112,10 +113,10 @@ export function Study() {
         <div style={{ background: 'var(--sunk)', borderRadius: 16, padding: 18, fontSize: 16 }}>
           오늘 맥체인 {verse.ref}을 펼쳐 볼까요?
         </div>
-        <button className="btn full" onClick={() => { takeBreakBible(); setBreakOpen(false); toast('쉬는 시간 성경 +1'); nav('/read/3'); }}>
+        <button className="btn full" onClick={() => { takeBreakBible(); setBreakOpen(false); nav('/bible'); }}>
           <Icon name="book" /> 성경 열기
         </button>
-        <p className="tiny muted" style={{ margin: 0 }}>성경 버튼을 눌러야 다음 공부 시간이 이어져요. 성경을 다 읽고 공부 탭으로 돌아와 다시 시작하세요.</p>
+        <p className="tiny muted" style={{ margin: 0 }}>성경을 읽고 나면 화면 아래 "공부 이어 하기"를 눌러 다음 1시간을 시작하세요.</p>
       </Sheet>
     </main>
   );

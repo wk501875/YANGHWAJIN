@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import * as data from '../api/data';
 import { isMock } from '../api/jbch';
 import { supabase } from '../api/supabase';
 import { useApp } from '../store/AppStore';
@@ -8,6 +9,11 @@ export function Onboarding() {
   const { s, setUser, signOut } = useApp();
   const u = s.user!;
   const [classId, setClassId] = useState(u.classId ?? '');
+  const [match, setMatch] = useState<{ classId: string | null; kind: string } | null>(null);
+  useEffect(() => {
+    data.rosterMatch().then((m) => { setMatch(m); if (m?.classId && !classId) setClassId(m.classId); }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [agree, setAgree] = useState(false);
   const submitted = !!u.classId && !u.approved;
 
@@ -38,6 +44,11 @@ export function Onboarding() {
 
       <section className="card stack">
         <h3 style={{ margin: 0, fontSize: 15 }}>내 분반을 골라 주세요</h3>
+        {match && (
+          <div className="small" style={{ background: 'var(--accent-soft)', color: 'var(--accent)', borderRadius: 12, padding: '10px 12px' }}>
+            {match.kind === 'student' ? '2027 분반 편성표에서 찾았어요. 맞으면 그대로 요청하세요.' : '담당 교사로 등록돼 있어요. 승인되면 교사로 바로 지정돼요.'}
+          </div>
+        )}
         <div className="grid2">
           {(s.classes.length ? s.classes : classList()).filter((c) => c.name.includes(u.sex)).map((c) => (
             <button key={c.id} className="chip" aria-pressed={classId === c.id} onClick={() => setClassId(c.id)} style={{ padding: '12px', borderRadius: 14, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, whiteSpace: 'normal', textAlign: 'left', background: classId === c.id ? undefined : 'var(--sunk)' }}>

@@ -17,6 +17,8 @@ export function Admin() {
   const gyoje = useRemote(data.pendingGyoje, []);
   const anon = useRemote(data.listAnon, []);
   const status = useRemote(data.studentStatus, []);
+  const { data: roster } = useRemote(data.listRoster, []);
+  const onRoster = (m: data.MemberRow) => roster.find((r) => r.name === m.name && r.sex === m.sex);
   const { data: scores } = useRemote(data.classScores, []);
   const { data: suggestions } = useRemote(() => data.listSuggestions(''), []);
   const [pick, setPick] = useState<Record<string, string>>({});
@@ -58,7 +60,12 @@ export function Admin() {
         {pendingMembers.length === 0 && <span className="small muted">기다리는 사람이 없어요.</span>}
         {pendingMembers.map((m) => (
           <div key={m.id} className="stack" style={{ gap: 8, paddingBottom: 12, borderBottom: '1px solid var(--sunk)' }}>
-            <div className="row between"><span><b>{m.name}</b> <span className="muted small">· {m.sex} · 깨사모 {m.loginId}</span></span></div>
+            <div className="row between">
+              <span><b>{m.name}</b> <span className="muted small">· {m.sex} · 깨사모 {m.loginId}</span></span>
+              {onRoster(m)
+                ? <span className="tag green">명단 일치{onRoster(m)!.kind === 'student' ? ` · ${className(onRoster(m)!.classId)}` : ' · 교사'}</span>
+                : <span className="tag red">명단에 없음</span>}
+            </div>
             <div className="row" style={{ gap: 8 }}>
               <select className="input" style={{ flex: 1 }} aria-label="분반" value={pick[m.id] ?? m.classId} onChange={(e) => setPick({ ...pick, [m.id]: e.target.value })}>
                 {classList().filter((c) => c.name.includes(m.sex)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -103,7 +110,7 @@ export function Admin() {
                 <tr key={r.who.userid}>
                   <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--sunk)', whiteSpace: 'nowrap' }}>
                     {r.missedTwo && <span title="토요교제 2번 연속 불참" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--danger)', marginRight: 6 }} />}
-                    {r.who.name} <span className="muted">· {className(r.who.classId)}</span>
+                    {r.who.name} <span className="muted">· {className(r.who.classId)}</span>{!r.joined && <span className="tag" style={{ marginLeft: 6 }}>미가입</span>}
                   </td>
                   <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--sunk)' }}>{r.saturdays}/{r.saturdayTotal}</td>
                   <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--sunk)' }}>{r.chapters}장</td>
@@ -113,7 +120,7 @@ export function Admin() {
             </tbody>
           </table>
         </div>
-        <div className="tiny muted" style={{ marginTop: 8 }}>빨간 점: 토요교제 2번 연속 불참</div>
+        <div className="tiny muted" style={{ marginTop: 8 }}>빨간 점: 토요교제 2번 연속 불참 · 미가입: 분반 편성표에 있지만 아직 앱에 가입하지 않은 학생 ({status.data.filter((r) => !r.joined).length}명)</div>
       </section>
 
       {/* 시상 */}

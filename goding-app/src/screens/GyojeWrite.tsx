@@ -24,6 +24,7 @@ export function GyojeWrite() {
   const [prayers, setPrayers] = useState<Array<{ name: string; text: string }>>([{ name: '', text: '' }]);
   const [busy, setBusy] = useState(false);
   const { data: members } = useRemote(data.listMembers, []);
+  const { data: rosterRows } = useRemote(data.listRoster, []);
 
   useEffect(() => {
     const urls = photos.map((f) => URL.createObjectURL(f));
@@ -31,22 +32,25 @@ export function GyojeWrite() {
     return () => urls.forEach((u) => URL.revokeObjectURL(u));
   }, [photos]);
 
-  // 고등부 전체 명단, 분반별로 묶음 (승인된 학생과 임원)
+  // 고등부 전체 명단, 분반별로 묶음: 분반 편성표 학생 전원 + 편성표에 없는 승인 회원. key = 이름 (분반 안에서 유일)
   const roster = useMemo(() => {
-    const by = new Map<string, Array<{ id: string; name: string }>>();
-    for (const m of members) {
-      if (!m.approved || !(m.role === 'student' || m.role === 'officer') || !m.classId) continue;
-      (by.get(m.classId) ?? by.set(m.classId, []).get(m.classId)!).push({ id: m.id, name: m.name });
-    }
+    const by = new Map<string, Array<{ key: string; name: string; id?: string }>>();
+    const add = (cid: string, name: string, id?: string) => {
+      const list = by.get(cid) ?? by.set(cid, []).get(cid)!;
+      if (!list.some((x) => x.name === name)) list.push({ key: `${cid}:${name}`, name, id });
+    };
+    for (const r of rosterRows) if (r.kind === 'student' && r.classId) add(r.classId, r.name, members.find((m) => m.approved && m.name === r.name && m.classId === r.classId)?.id);
+    for (const m of members) if (m.approved && (m.role === 'student' || m.role === 'officer') && m.classId) add(m.classId, m.name, m.id);
     return [...by.entries()].sort((a, b) => className(a[0]).localeCompare(className(b[0])));
-  }, [members]);
+  }, [members, rosterRows]);
   const total = roster.reduce((n, [, l]) => n + l.length, 0);
   const present = Object.values(attend).filter(Boolean).length;
 
   async function submit() {
     setBusy(true);
     try {
-      await data.submitGyoje({ date, word, body, attendees: Object.keys(attend).filter((k) => attend[k]), prayers, photos });
+      const picked = roster.flatMap(([, l]) => l).filter((n) => attend[n.key]);
+      await data.submitGyoje({ date, word, body, attendees: picked.flatMap((n) => (n.id ? [n.id] : [])), attendeeNames: picked.map((n) => n.name), prayers, photos });
       toast('선생님께 승인 요청을 보냈어요');
       nav('/board?tab=gyoje');
     } catch (e) {
@@ -80,12 +84,12 @@ export function GyojeWrite() {
 
       <section className="card stack">
         <div className="row between"><h3>참석 체크</h3><span className="small muted num">{present} / {total}명</span></div>
-        {roster.length === 0 && <span className="small muted">승인된 학생이 아직 없어요.</span>}
+        {roster.length === 0 && <span className="small muted">명단을 불러오는 중이에요.</span>}
         {roster.map(([cid, names]) => (
           <div key={cid}>
             <div className="tiny muted" style={{ marginBottom: 6 }}>{className(cid)}</div>
             <div className="chips" style={{ flexWrap: 'wrap' }}>
-              {names.map((n) => <button key={n.id} className="chip" style={{ background: attend[n.id] ? undefined : 'var(--sunk)' }} aria-pressed={!!attend[n.id]} onClick={() => setAttend({ ...attend, [n.id]: !attend[n.id] })}>{n.name}</button>)}
+              {names.map((n) => <button key={n.key} className="chip" style={{ background: attend[n.key] ? undefined : 'var(--sunk)' }} aria-pressed={!!attend[n.key]} onClick={() => setAttend({ ...attend, [n.key]: !attend[n.key] })}>{n.name}</button>)}
             </div>
           </div>
         ))}
@@ -105,7 +109,7 @@ export function GyojeWrite() {
             <input className="input" value={p.text} placeholder="기도부탁" aria-label="기도부탁" onChange={(e) => setPrayers(prayers.map((x, k) => (k === i ? { ...x, text: e.target.value } : x)))} />
           </div>
         ))}
-        <datalist id="gyoje-names">{roster.flatMap(([, l]) => l).map((n) => <option key={n.id} value={n.name} />)}</datalist>
+        <datalist id="gyoje-names">{roster.flatMap(([, l]) => l).map((n) => <option key={n.key} value={n.name} />)}</datalist>
         <button className="btn grey sm" style={{ alignSelf: 'flex-start' }} onClick={() => setPrayers([...prayers, { name: '', text: '' }])}><Icon name="plus" /> 사람 추가</button>
         <span className="tiny muted">승인되면 한 줄씩 기도제목 탭에 올라가요.</span>
       </section>

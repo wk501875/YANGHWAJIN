@@ -219,7 +219,7 @@ export async function updateMember(id: string, patch: { role?: Role; class_id?: 
 
 type PostRow = {
   id: string; kind: BoardKind; title: string | null; body: string; photos: string[]; created_at: string;
-  gyoje_date: string | null; gyoje_word: string | null; gyoje_attendees: string[] | null; gyoje_prayers: Array<{ name: string; text: string }> | null;
+  gyoje_date: string | null; gyoje_word: string | null; gyoje_attendees: string[] | null; gyoje_attendee_names: string[] | null; gyoje_prayers: Array<{ name: string; text: string }> | null;
   gyoje_status: 'pending' | 'approved' | 'revise' | null; gyoje_note: string | null; jbch_post_uid: number | null;
   prayer_source: string | null; prayer_for: string | null; answered: boolean; hidden: boolean;
   author: ProfileRow; comments: Array<{ id: string; body: string; created_at: string; hidden: boolean; author: ProfileRow }>;
@@ -244,7 +244,7 @@ export async function listPosts(kind: BoardKind, meId: string): Promise<BoardPos
     photos: r.photos.length, photoUrls: await signed(r.photos), likes: r.reactions.length,
     comments: r.comments.filter((c) => !c.hidden).sort((a, b) => a.created_at.localeCompare(b.created_at))
       .map((c) => ({ id: c.id, by: person(c.author), text: c.body, at: c.created_at })),
-    gyoje: r.gyoje_status ? { date: r.gyoje_date ?? '', word: r.gyoje_word ?? '', attend: r.gyoje_attendees?.length ?? 0, total: 0, status: r.gyoje_status } : undefined,
+    gyoje: r.gyoje_status ? { date: r.gyoje_date ?? '', word: r.gyoje_word ?? '', attend: r.gyoje_attendee_names?.length ?? r.gyoje_attendees?.length ?? 0, total: 0, status: r.gyoje_status } : undefined,
     prayer: r.kind === 'prayer' ? { source: r.prayer_source ?? '직접 작성', count: r.reactions.length, answered: r.answered } : undefined,
     prayerFor: r.prayer_for ?? undefined,
     mine: r.author?.id === meId, reacted: r.reactions.some((x) => x.user_id === meId),
@@ -316,13 +316,13 @@ export async function replyAnon(id: string, reply: string) {
 
 // ---------------------------------------------------------------- 교제록
 
-export async function submitGyoje(g: { date: string; word: string; body: string; attendees: string[]; prayers: Array<{ name: string; text: string }>; photos: File[] }) {
+export async function submitGyoje(g: { date: string; word: string; body: string; attendees: string[]; attendeeNames?: string[]; prayers: Array<{ name: string; text: string }>; photos: File[] }) {
   if (!supabase) { M.gyoje.unshift({ id: nid(), kind: 'gyoje', by: MOCK_ME, at: new Date().toISOString(), title: `${g.date.slice(5).replace('-', '/')} 토요교제`, body: g.body, photos: g.photos.length, likes: 0, comments: [], gyoje: { date: g.date, word: g.word, attend: g.attendees.length, total: 0, status: 'pending' } }); return; }
   const me = await uid();
   const paths = await uploadPhotos(me, g.photos);
   check(await db().from('posts').insert({
     kind: 'gyoje', author: me, title: `${g.date.slice(5).replace('-', '/')} 토요교제`, body: g.body, photos: paths,
-    gyoje_date: g.date, gyoje_word: g.word, gyoje_attendees: g.attendees, gyoje_prayers: g.prayers.filter((p) => p.text.trim()), gyoje_status: 'pending',
+    gyoje_date: g.date, gyoje_word: g.word, gyoje_attendees: g.attendees, gyoje_attendee_names: g.attendeeNames ?? null, gyoje_prayers: g.prayers.filter((p) => p.text.trim()), gyoje_status: 'pending',
   }), '교제록 제출');
 }
 export async function pendingGyoje(): Promise<BoardPost[]> {
@@ -396,34 +396,44 @@ export const live = () => !!supabase;
 
 // ---------------------------------------------------------------- student status (staff)
 
-export interface StudentStatus { who: Person; chapters: number; hours: number; saturdays: number; saturdayTotal: number; missedTwo: boolean }
+export interface StudentStatus { who: Person; joined: boolean; chapters: number; hours: number; saturdays: number; saturdayTotal: number; missedTwo: boolean }
 
 export async function studentStatus(): Promise<StudentStatus[]> {
   if (!supabase) {
     const twoMissed = (a: number[]) => a.some((v, i) => i > 0 && v === 0 && a[i - 1] === 0);
-    return mock.STUDENTS.map((r) => ({ who: r.who, chapters: r.chapters, hours: r.hours, saturdays: r.saturday.filter(Boolean).length, saturdayTotal: 4, missedTwo: twoMissed(r.saturday) || twoMissed(r.sunday) }));
+    return mock.STUDENTS.map((r) => ({ who: r.who, joined: true, chapters: r.chapters, hours: r.hours, saturdays: r.saturday.filter(Boolean).length, saturdayTotal: 4, missedTwo: twoMissed(r.saturday) || twoMissed(r.sunday) }));
   }
   const d = new Date();
   const start = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-  const [people, reads, study, gyoje] = await Promise.all([
-    db().from('profiles').select(PROFILE + ', approved').eq('approved', true).in('role', ['student', 'officer']).order('class_id'),
+  const [roster, people, reads, study, gyoje] = await Promise.all([
+    db().from('roster').select('name, class_id').eq('kind', 'student'),
+    db().from('profiles').select(PROFILE + ', approved').eq('approved', true).in('role', ['student', 'officer']),
     db().from('reading_logs').select('user_id').gte('day', start),
     db().from('study_days').select('user_id, seconds').gte('day', start),
-    db().from('posts').select('gyoje_date, gyoje_attendees').eq('kind', 'gyoje').eq('gyoje_status', 'approved').order('gyoje_date', { ascending: false }).limit(12),
+    db().from('posts').select('gyoje_date, gyoje_attendees, gyoje_attendee_names').eq('kind', 'gyoje').eq('gyoje_status', 'approved').order('gyoje_date', { ascending: false }).limit(12),
   ]);
-  const sats = (gyoje.data ?? []) as Array<{ gyoje_date: string; gyoje_attendees: string[] | null }>;
+  const sats = (gyoje.data ?? []) as Array<{ gyoje_date: string; gyoje_attendees: string[] | null; gyoje_attendee_names: string[] | null }>;
   const monthSats = sats.filter((g) => g.gyoje_date >= start);
-  return ((people.data ?? []) as unknown as ProfileRow[]).map((p) => {
-    const attended = sats.map((g) => (g.gyoje_attendees ?? []).includes(p.id));
+  const profiles = (people.data ?? []) as unknown as ProfileRow[];
+  // Everyone on the roster, plus approved members who aren't on it.
+  const rows: Array<{ name: string; classId: string; profile?: ProfileRow }> = [
+    ...((roster.data ?? []) as Array<{ name: string; class_id: string }>).map((r) => ({ name: r.name, classId: r.class_id, profile: profiles.find((p) => p.name === r.name && p.class_id === r.class_id) })),
+  ];
+  for (const p of profiles) if (!rows.some((r) => r.profile?.id === p.id)) rows.push({ name: p.name, classId: p.class_id ?? '', profile: p });
+  const was = (g: (typeof sats)[number], r: (typeof rows)[number]) => (g.gyoje_attendee_names ?? []).includes(r.name) || (!!r.profile && (g.gyoje_attendees ?? []).includes(r.profile.id));
+  return rows.map((r) => {
+    const attended = sats.map((g) => was(g, r));
+    const id = r.profile?.id;
     return {
-      who: person(p),
-      chapters: (reads.data ?? []).filter((r) => r.user_id === p.id).length,
-      hours: Math.round((study.data ?? []).filter((r) => r.user_id === p.id).reduce((n, r) => n + r.seconds, 0) / 360) / 10,
-      saturdays: monthSats.filter((g) => (g.gyoje_attendees ?? []).includes(p.id)).length,
+      who: r.profile ? person(r.profile) : { userid: `roster:${r.classId}:${r.name}`, name: r.name, classId: r.classId },
+      joined: !!r.profile,
+      chapters: id ? (reads.data ?? []).filter((x) => x.user_id === id).length : 0,
+      hours: id ? Math.round((study.data ?? []).filter((x) => x.user_id === id).reduce((n, x) => n + x.seconds, 0) / 360) / 10 : 0,
+      saturdays: monthSats.filter((g) => was(g, r)).length,
       saturdayTotal: monthSats.length,
       missedTwo: attended.length >= 2 && !attended[0] && !attended[1], // 최근 토요교제 2번 연속 불참 (주일 출석은 시트 연동 후)
     };
-  });
+  }).sort((a, b) => a.who.classId.localeCompare(b.who.classId) || a.who.name.localeCompare(b.who.name));
 }
 
 export async function deleteSuggestion(id: string) {
@@ -538,4 +548,22 @@ export async function addEvent(title: string, starts: string, ends?: string) {
 }
 export async function deleteEvent(id: string) {
   check(await db().from('events').delete().eq('id', id), '일정 삭제');
+}
+
+// ---------------------------------------------------------------- 2027 분반 편성 명단
+
+export interface RosterRow { name: string; sex: string; classId: string | null; kind: 'student' | 'teacher' | 'staff' }
+
+/** Sign-up helper: my class from the roster, if my 깨사모 name and sex match exactly one entry. */
+export async function rosterMatch(): Promise<{ classId: string | null; kind: string } | null> {
+  if (!supabase) return null;
+  const { data } = await db().rpc('my_roster_match');
+  const row = Array.isArray(data) ? data[0] : null;
+  return row ? { classId: row.class_id, kind: row.kind } : null;
+}
+
+export async function listRoster(): Promise<RosterRow[]> {
+  if (!supabase) return mock.STUDENTS.map((s) => ({ name: s.who.name, sex: '형제', classId: s.who.classId, kind: 'student' as const }));
+  const rows = check(await db().from('roster').select('name, sex, class_id, kind').order('name'), '분반 명단') as Array<{ name: string; sex: string; class_id: string | null; kind: RosterRow['kind'] }>;
+  return rows.map((r) => ({ name: r.name, sex: r.sex, classId: r.class_id, kind: r.kind }));
 }

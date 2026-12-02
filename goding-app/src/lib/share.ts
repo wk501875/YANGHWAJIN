@@ -72,3 +72,19 @@ export async function shareVerse(text: string, ref: string): Promise<'shared' | 
   }
   return (await copyText(full)) ? 'copied' : 'failed';
 }
+
+/** The message the youth group posts in the KakaoTalk room every day. */
+export function rangeMessage(refs: string[]): string {
+  return `📖 맥체인 범위\n\n${refs.join('\n')}\n\n마음에 와닿는 구절을 손글씨나 말씀사진으로 함께 나눠주세요👍`;
+}
+
+/** Opens the phone's share sheet (pick 카카오톡 and the room); falls back to copying the text. */
+export async function shareRange(refs: string[]): Promise<'shared' | 'copied' | 'failed'> {
+  const text = rangeMessage(refs);
+  try {
+    if (navigator.share) { await navigator.share({ text }); return 'shared'; }
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return 'failed';
+  }
+  return (await copyText(text)) ? 'copied' : 'failed';
+}

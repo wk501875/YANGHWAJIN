@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import * as data from '../api/data';
-import { isMock } from '../api/jbch';
+import { getMe, isMock, SessionExpired } from '../api/jbch';
 import { supabase } from '../api/supabase';
 import { useApp } from '../store/AppStore';
 import { Avatar, classList } from '../components/ui';
 
 export function Onboarding() {
-  const { s, setUser, signOut } = useApp();
+  const { s, setUser, signOut, toast } = useApp();
   const u = s.user!;
   const [classId, setClassId] = useState(u.classId ?? '');
   const [match, setMatch] = useState<{ classId: string | null; kind: string } | null>(null);
@@ -16,6 +16,23 @@ export function Onboarding() {
   }, []);
   const [agree, setAgree] = useState(false);
   const submitted = !!u.classId && !u.approved;
+  const [push, setPush] = useState(false);
+  const [checking, setChecking] = useState(false);
+  useEffect(() => { if (submitted) data.pushEnabled().then(setPush).catch(() => setPush(false)); }, [submitted]);
+  async function check() {
+    if (!s.hash || isMock) return;
+    setChecking(true);
+    try {
+      const me = await getMe(s.hash);
+      setUser({ role: (me.role as typeof u.role) ?? 'student', classId: me.class_id ?? null, approved: !!me.approved, title: me.title ?? undefined });
+      if (!me.approved) toast('아직 승인 전이에요. 선생님께 말씀드려 보세요');
+    } catch (e) { if (e instanceof SessionExpired) signOut(); else toast('확인하지 못했어요. 인터넷 연결을 확인해 주세요'); }
+    setChecking(false);
+  }
+  async function turnOnPush() {
+    try { await data.enablePush(); setPush(true); toast('승인되면 알림으로 알려 드릴게요'); }
+    catch (e) { toast(e instanceof Error ? e.message : '알림을 켜지 못했어요'); }
+  }
 
   if (submitted) {
     return (
@@ -25,8 +42,10 @@ export function Onboarding() {
           <h1 className="title">선생님 승인을 기다리고 있어요</h1>
           <p className="muted small" style={{ margin: 0 }}>
             {u.username} · {classList().find((c) => c.id === u.classId)?.name}<br />
-            선생님이 승인하면 알림으로 알려 드릴게요.
+            {push ? '선생님이 승인하면 알림으로 알려 드릴게요.' : '알림을 켜 두면 승인됐을 때 바로 알려 드려요.'}
           </p>
+          {!isMock && !push && data.pushSupported() && <button className="btn" onClick={turnOnPush}>승인 알림 받기</button>}
+          {!isMock && <button className="btn soft" disabled={checking} onClick={check}>{checking ? '확인하는 중…' : '승인됐는지 확인'}</button>}
           {isMock && <button className="btn" onClick={() => setUser({ approved: true })}>개발 모드: 바로 승인</button>}
           <button className="btn soft sm" onClick={() => setUser({ classId: null })}>분반 다시 고르기</button>
         </div>

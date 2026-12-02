@@ -98,7 +98,7 @@ function PostCard({ post, staff, reload, readInfo }: { post: BoardPost; staff: b
           {post.comments.map((c) => (
             <div key={c.id} className="small" style={{ background: 'var(--sunk)', borderRadius: 12, padding: '8px 12px' }}>
               <div className="row between">
-                <span><b>{c.by.name}</b> <span className="muted tiny">· {timeAgo(c.at)}</span></span>
+                <span><b>{c.ext ? c.by.name : nameLabel(c.by).main}</b>{c.ext && <span className="tag" style={{ marginLeft: 6 }}>깨사모</span>} <span className="muted tiny">· {timeAgo(c.at)}</span></span>
                 {(c.by.userid === me.userid || staff)
                   ? <ConfirmButton className="linkbtn" label="삭제" confirmLabel="정말 삭제" style={{ borderRadius: 10 }} onConfirm={() => act(data.deleteComment(c.id), '댓글을 지웠어요')} />
                   : <ConfirmButton className="linkbtn" label="신고" confirmLabel="신고할까요?" onConfirm={() => act(data.report({ commentId: c.id }), '신고했어요')} />}
@@ -107,10 +107,13 @@ function PostCard({ post, staff, reload, readInfo }: { post: BoardPost; staff: b
             </div>
           ))}
           {open && (
-            <form className="row" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { void act(data.addComment(post.id, text.trim())); setText(''); } }}>
+            <form className="row" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { void act(data.addComment(post.id, text.trim(), post.kind === 'gyoje' && !!post.jbchPosted)); setText(''); } }}>
               <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="모두가 보는 댓글이에요" aria-label="댓글" />
               <button className="btn sm">등록</button>
             </form>
+          )}
+          {open && post.kind === 'gyoje' && post.jbchPosted && (
+            <span className="tiny muted">이 댓글은 깨사모 중고등부 게시판에도 내 이름으로 올라가요.</span>
           )}
         </div>
       )}
@@ -178,6 +181,14 @@ export function Board() {
     const ids = posts.data.filter((p) => !p.mine).map((p) => p.id);
     if (ids.length) void data.markNoticesRead(ids);
   }, [tab, posts.loading, posts.data]);
+  // 교제록 tab: pull in comments written on the 깨사모 board.
+  useEffect(() => {
+    if (tab !== 'gyoje') return;
+    let live = true;
+    data.syncGyoje().then((n) => { if (live && n > 0) posts.reload(); }).catch(() => undefined);
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
   const myAnon = anonList.data.filter((a) => a.by.userid === me.userid);
 
   return (

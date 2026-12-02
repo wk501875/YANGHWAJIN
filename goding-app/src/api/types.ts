@@ -66,6 +66,7 @@ export interface Comment {
   by: Person;
   text: string;
   at: string;
+  ext?: boolean; // written on 깨사모 by someone who isn't an app member
 }
 
 export type BoardKind = 'notice' | 'gyoje' | 'class' | 'prayer';

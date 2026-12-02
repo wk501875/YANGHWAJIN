@@ -316,7 +316,7 @@ type PostRow = {
   gyoje_date: string | null; gyoje_word: string | null; gyoje_attendees: string[] | null; gyoje_attendee_names: string[] | null; gyoje_prayers: Array<{ name: string; text: string }> | null;
   gyoje_status: 'pending' | 'approved' | 'revise' | null; gyoje_note: string | null; jbch_post_uid: number | null;
   prayer_source: string | null; prayer_for: string | null; answered: boolean; hidden: boolean;
-  author: ProfileRow; comments: Array<{ id: string; body: string; created_at: string; hidden: boolean; author: ProfileRow }>;
+  author: ProfileRow; comments: Array<{ id: string; body: string; created_at: string; hidden: boolean; ext_name: string | null; author: ProfileRow | null }>;
   reactions: Array<{ user_id: string }>;
 };
 
@@ -331,13 +331,13 @@ async function signed(paths: string[]): Promise<string[]> {
 export async function listPosts(kind: BoardKind, meId: string): Promise<BoardPost[]> {
   if (!supabase) return M.posts.filter((p) => p.kind === kind).map((p) => ({ ...p, mine: p.by.userid === meId || p.by.userid === MOCK_ME.userid, reacted: M.reacted.has(p.id), photoUrls: [], likes: p.likes + (M.reacted.has(p.id) ? 1 : 0), prayer: p.prayer && { ...p.prayer, count: p.prayer.count + (M.reacted.has(p.id) ? 1 : 0) } }));
   const rows = check(await db().from('posts')
-    .select(`*, author:profiles!posts_author_fkey(${PROFILE}), comments(id, body, created_at, hidden, author:profiles!comments_author_fkey(${PROFILE})), reactions(user_id)`)
+    .select(`*, author:profiles!posts_author_fkey(${PROFILE}), comments(id, body, created_at, hidden, ext_name, author:profiles!comments_author_fkey(${PROFILE})), reactions(user_id)`)
     .eq('kind', kind).order('created_at', { ascending: false }).limit(50), '게시판') as unknown as PostRow[];
   return Promise.all(rows.map(async (r) => ({
     id: r.id, kind: r.kind, by: person(r.author), at: r.created_at, title: r.title ?? undefined, body: r.body,
     photos: r.photos.length, photoUrls: await signed(r.photos), likes: r.reactions.length,
     comments: r.comments.filter((c) => !c.hidden).sort((a, b) => a.created_at.localeCompare(b.created_at))
-      .map((c) => ({ id: c.id, by: person(c.author), text: c.body, at: c.created_at })),
+      .map((c) => ({ id: c.id, by: c.author ? person(c.author) : { userid: `ext:${c.id}`, name: c.ext_name ?? '깨사모 회원', classId: '', role: 'student' as Role }, text: c.body, at: c.created_at, ext: !c.author })),
     gyoje: r.gyoje_status ? { date: r.gyoje_date ?? '', word: r.gyoje_word ?? '', attend: r.gyoje_attendee_names?.length ?? r.gyoje_attendees?.length ?? 0, total: 0, status: r.gyoje_status } : undefined,
     prayer: r.kind === 'prayer' ? { source: r.prayer_source ?? '직접 작성', count: r.reactions.length, answered: r.answered } : undefined,
     prayerFor: r.prayer_for ?? undefined,
@@ -366,14 +366,25 @@ export async function toggleReaction(postId: string, on: boolean) {
   const me = await uid();
   check(on ? await db().from('reactions').insert({ post_id: postId, user_id: me }) : await db().from('reactions').delete().eq('post_id', postId).eq('user_id', me), '반응');
 }
-export async function addComment(postId: string, body: string) {
+/** sync: a comment on a 교제록 is also posted on the 깨사모 board (under the commenter's own name). */
+export async function addComment(postId: string, body: string, sync = false) {
   if (!supabase) { M.posts.find((p) => p.id === postId)?.comments.push({ id: nid(), by: MOCK_ME, text: body, at: new Date().toISOString() }); return; }
   const me = await uid();
-  check(await db().from('comments').insert({ post_id: postId, author: me, body }), '댓글');
+  const row = check(await db().from('comments').insert({ post_id: postId, author: me, body }).select('id').single(), '댓글') as unknown as { id: string };
+  // The comment is already saved; if 깨사모 can't be reached now, the 5-minute sync sends it later.
+  if (sync) void callFunction('board-sync', { action: 'push', commentId: row.id }).catch(() => undefined);
 }
+/** Also removes the 깨사모 copy. If that fails the comment is hidden here instead of deleted, so it isn't copied back. */
 export async function deleteComment(id: string) {
   if (!supabase) { for (const p of M.posts) p.comments = p.comments.filter((c) => c.id !== id); return; }
-  check(await db().from('comments').delete().eq('id', id), '댓글 삭제'); }
+  await callFunction('board-sync', { action: 'delete', commentId: id });
+}
+/** Copy new 깨사모 comments on 교제록 into the app. Returns how many things changed. */
+export async function syncGyoje(): Promise<number> {
+  if (!supabase) return 0;
+  const r = await callFunction<{ changed?: number }>('board-sync', { action: 'pull' });
+  return r.changed ?? 0;
+}
 export async function report(target: { postId?: string; commentId?: string }) {
   if (!supabase) return;
   const me = await uid();
@@ -424,9 +435,19 @@ export async function pendingGyoje(): Promise<BoardPost[]> {
   const me = await uid();
   return (await listPosts('gyoje', me)).filter((p) => p.gyoje?.status !== 'approved');
 }
-export async function approveGyoje(postId: string): Promise<{ jbchPosted: boolean }> {
+export async function approveGyoje(postId: string): Promise<{ jbchPosted: boolean; why?: string }> {
   if (!supabase) { const g = M.gyoje.find((x) => x.id === postId); if (g?.gyoje) { g.gyoje.status = 'approved'; M.posts.unshift(g); for (const p of mock.PENDING_PRAYERS) M.posts.unshift({ id: nid(), kind: 'prayer', by: p.who, at: g.at, body: p.text, likes: 0, comments: [], prayer: { source: `${g.gyoje.date.slice(5).replace('-', '/')} 토요교제`, count: 0, answered: false } }); } return { jbchPosted: false }; }
   return callFunction('gyoje-approve', { postId });
+}
+/** Approved 교제록 that never reached 깨사모 (the officer's login had expired, 깨사모 was down). */
+export async function unpostedGyoje(): Promise<BoardPost[]> {
+  if (!supabase) return [];
+  const me = await uid();
+  return (await listPosts('gyoje', me)).filter((p) => p.gyoje?.status === 'approved' && !p.jbchPosted);
+}
+export async function retryGyoje(postId: string): Promise<{ jbchPosted: boolean; why?: string }> {
+  if (!supabase) return { jbchPosted: true };
+  return callFunction('gyoje-approve', { postId, retry: true });
 }
 export async function reviseGyoje(postId: string, note: string) {
   if (!supabase) { const g = M.gyoje.find((x) => x.id === postId); if (g?.gyoje) g.gyoje.status = 'revise'; void note; return; }

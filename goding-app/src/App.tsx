@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useTabNav } from './lib/nav';
 import type { Role } from './api/types';
@@ -99,6 +99,37 @@ function useProfileSync() {
   }, [signedIn, s.hash, setUser, signOut, applyRecords, setClasses]);
 }
 
+/** Sends saves that were made offline as soon as the connection is back, and when the app comes to the front. */
+function useQueueFlush() {
+  const { s } = useApp();
+  const signedIn = !!s.hash && !isMock;
+  useEffect(() => {
+    if (!signedIn) return;
+    const go = () => { void data.flushQueue(); };
+    go();
+    const id = window.setInterval(go, 30000);
+    const onVis = () => document.visibilityState === 'visible' && go();
+    window.addEventListener('online', go);
+    document.addEventListener('visibilitychange', onVis);
+    return () => { window.clearInterval(id); window.removeEventListener('online', go); document.removeEventListener('visibilitychange', onVis); };
+  }, [signedIn]);
+}
+
+function OfflineBar() {
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(true); const off = () => setOnline(false);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+  if (online) return null;
+  return (
+    <div role="status" style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--inv)', color: 'var(--inv-fg)', fontSize: 13, padding: '8px 16px', textAlign: 'center' }}>
+      인터넷이 연결되지 않았어요. 읽은 기록은 연결되면 자동으로 저장돼요.
+    </div>
+  );
+}
+
 /** Keeps the study timer honest: a heartbeat while the app is on screen, and if the app was away
  * longer than the grace period, the timer stops at the moment it was last on screen. */
 function useStudyGuard() {
@@ -144,6 +175,7 @@ export function App() {
   const u = s.user;
   useProfileSync();
   useStudyGuard();
+  useQueueFlush();
 
   let body;
   if (!s.hash || !u) body = <Login />;
@@ -173,6 +205,7 @@ export function App() {
   return (
     <>
       <DemoBar />
+      <OfflineBar />
       <ScrollToTop />
       <div className="shell">
         {body}

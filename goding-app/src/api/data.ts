@@ -32,9 +32,10 @@ const today = () => {
 };
 
 async function uid(): Promise<string> {
-  const { data } = await db().auth.getUser();
-  if (!data.user) throw new Error('다시 로그인해 주세요.');
-  return data.user.id;
+  // The session is kept on the phone, so this works without a connection.
+  const { data } = await db().auth.getSession();
+  if (!data.session) throw new Error('다시 로그인해 주세요.');
+  return data.session.user.id;
 }
 
 function check<T>(r: { data: T | null; error: { message: string } | null }, what: string): T {
@@ -75,9 +76,16 @@ export interface MyRecords {
   totalBreaks: number;
 }
 
+/** Reads fail loudly: an empty answer from a failed request must never replace what is on the phone. */
+function must<T>(r: { data: T | null; error: { message: string } | null }): T {
+  if (r.error) throw new Error(r.error.message);
+  return r.data as T;
+}
+
 export async function loadMyRecords(): Promise<MyRecords | null> {
   if (!supabase) return null;
   const me = await uid();
+  await flushQueue(); // send what was saved while offline first
   const since = `${new Date().getFullYear() - 1}-12-01`;
   const [reads, shares, hl, exams, study] = await Promise.all([
     db().from('reading_logs').select('day, chapter_idx').eq('user_id', me).gte('day', since),
@@ -86,60 +94,128 @@ export async function loadMyRecords(): Promise<MyRecords | null> {
     db().from('exam_periods').select('starts, ends').eq('user_id', me),
     db().from('study_days').select('day, seconds, breaks').eq('user_id', me),
   ]);
+  const rReads = must(reads) as Array<{ day: string; chapter_idx: number }>;
+  const rShares = must(shares) as Array<{ day: string }>;
+  const rHl = must(hl) as Array<{ verse_code: string; color: 'yellow' | 'mint' | 'blue' }>;
+  const rExams = must(exams) as Array<{ starts: string; ends: string }>;
+  const studyRows = must(study) as Array<{ day: string; seconds: number; breaks: number }>;
+
   const readDone: Record<string, number[]> = {};
-  for (const r of reads.data ?? []) (readDone[r.day] ??= []).push(r.chapter_idx);
-  for (const k of Object.keys(readDone)) readDone[k].sort();
-  const studyRows = study.data ?? [];
-  const t = studyRows.find((r) => r.day === today());
+  for (const r of rReads) (readDone[r.day] ??= []).push(r.chapter_idx);
+  const sharedOn: Record<string, true> = Object.fromEntries(rShares.map((r) => [r.day, true as const]));
+  const highlights: Record<string, 'yellow' | 'mint' | 'blue'> = Object.fromEntries(rHl.map((r) => [r.verse_code, r.color]));
+  let examList = rExams.map((x) => ({ start: x.starts, end: x.ends }));
+  const studyByDay = new Map(studyRows.map((r) => [r.day, { seconds: r.seconds, breaks: r.breaks }]));
+
+  // Anything still waiting in the queue counts as done: show it on top of the server's copy.
+  for (const op of loadQueue(me)) {
+    if (op.t === 'read') { const l = (readDone[op.day] ??= []); if (!l.includes(op.idx)) l.push(op.idx); }
+    else if (op.t === 'share') sharedOn[op.day] = true;
+    else if (op.t === 'hl') { if (op.color) highlights[op.code] = op.color as 'yellow' | 'mint' | 'blue'; else delete highlights[op.code]; }
+    else if (op.t === 'exam') examList = op.del ? examList.filter((x) => !(x.start === op.start && x.end === op.end)) : [...examList.filter((x) => !(x.start === op.start && x.end === op.end)), { start: op.start, end: op.end }];
+    else if (op.t === 'study') studyByDay.set(op.day, { seconds: Math.max(studyByDay.get(op.day)?.seconds ?? 0, op.seconds), breaks: Math.max(studyByDay.get(op.day)?.breaks ?? 0, op.breaks) });
+  }
+  for (const k of Object.keys(readDone)) readDone[k] = [...new Set(readDone[k])].sort();
+  const all = [...studyByDay.values()];
+  const t = studyByDay.get(today());
   return {
-    readDone,
-    sharedOn: Object.fromEntries((shares.data ?? []).map((r) => [r.day, true as const])),
-    highlights: Object.fromEntries((hl.data ?? []).map((r) => [r.verse_code, r.color])),
-    exams: (exams.data ?? []).map((e) => ({ start: e.starts, end: e.ends })),
+    readDone, sharedOn, highlights, exams: examList,
     studyToday: { seconds: t?.seconds ?? 0, breaks: t?.breaks ?? 0 },
-    totalHours: Math.round(studyRows.reduce((n, r) => n + r.seconds, 0) / 360) / 10,
-    totalBreaks: studyRows.reduce((n, r) => n + r.breaks, 0),
+    totalHours: Math.round(all.reduce((n, r) => n + r.seconds, 0) / 360) / 10,
+    totalBreaks: all.reduce((n, r) => n + r.breaks, 0),
   };
 }
 
-/** Fire-and-forget writes: the screen already updated; a failed write is reported once, not retried. */
-function background(p: PromiseLike<{ error: { message: string } | null }>, what: string) {
-  Promise.resolve(p).then((r) => { if (r.error) console.warn(what, r.error.message); }, (e) => console.warn(what, e));
+// ---- write queue: every save goes through here so a missing connection never loses a record.
+
+type Op =
+  | { t: 'read'; day: string; idx: number }
+  | { t: 'share'; day: string }
+  | { t: 'hl'; code: string; color: string | null }
+  | { t: 'study'; day: string; seconds: number; breaks: number; running: number | null }
+  | { t: 'exam'; start: string; end: string; del: boolean };
+
+const queueKey = (me: string) => `goding-queue/v1/${me}`;
+
+function loadQueue(me: string): Op[] {
+  try { return JSON.parse(localStorage.getItem(queueKey(me)) ?? '[]') as Op[]; } catch { return []; }
+}
+function saveQueue(me: string, ops: Op[]) {
+  try { if (ops.length) localStorage.setItem(queueKey(me), JSON.stringify(ops)); else localStorage.removeItem(queueKey(me)); } catch { /* storage full or blocked */ }
 }
 
-export async function saveRead(day: string, idx: number) {
+/** Repeats of the same fact collapse: only the latest study time per day and the latest colour per verse matter. */
+function coalesce(q: Op[], op: Op): Op[] {
+  if (op.t === 'study') return [...q.filter((x) => !(x.t === 'study' && x.day === op.day)), op];
+  if (op.t === 'hl') return [...q.filter((x) => !(x.t === 'hl' && x.code === op.code)), op];
+  if (op.t === 'read' || op.t === 'share') return q.some((x) => JSON.stringify(x) === JSON.stringify(op)) ? q : [...q, op];
+  return [...q, op];
+}
+
+async function send(me: string, op: Op) {
+  const d = db();
+  switch (op.t) {
+    case 'read': return d.from('reading_logs').upsert({ user_id: me, day: op.day, chapter_idx: op.idx }, { ignoreDuplicates: true });
+    case 'share': return d.from('shares').upsert({ user_id: me, day: op.day }, { ignoreDuplicates: true });
+    case 'hl': return op.color
+      ? d.from('highlights').upsert({ user_id: me, verse_code: op.code, color: op.color })
+      : d.from('highlights').delete().eq('user_id', me).eq('verse_code', op.code);
+    case 'study': return d.from('study_days').upsert({
+      user_id: me, day: op.day, seconds: op.seconds, breaks: op.breaks,
+      running_since: op.running ? new Date(op.running).toISOString() : null, last_seen: new Date().toISOString(),
+    });
+    case 'exam': return op.del
+      ? d.from('exam_periods').delete().eq('user_id', me).eq('starts', op.start).eq('ends', op.end)
+      : d.from('exam_periods').insert({ user_id: me, starts: op.start, ends: op.end });
+  }
+}
+
+let flushing: Promise<boolean> | null = null;
+
+/** Send queued saves in order. Stops at the first connection problem and tries again later; a save the server
+ * refuses for good (not a connection problem) is dropped so it cannot block the rest. Returns true when the queue is empty. */
+export function flushQueue(): Promise<boolean> {
+  if (!supabase) return Promise.resolve(true);
+  if (flushing) return flushing;
+  flushing = (async () => {
+    try {
+      const me = await uid();
+      for (;;) {
+        const q = loadQueue(me);
+        if (!q.length) return true;
+        const r = (await send(me, q[0])) as { error: { message: string; code?: string } | null; status: number };
+        const temporary = !!r.error && (r.status === 0 || r.status >= 500 || r.status === 401 || r.status === 403 || r.status === 408 || r.status === 429);
+        if (r.error && temporary) return false;
+        if (r.error) console.warn('저장을 건너뛰었어요', q[0], r.error.message);
+        saveQueue(me, loadQueue(me).filter((x) => JSON.stringify(x) !== JSON.stringify(q[0])));
+      }
+    } catch {
+      return false;
+    } finally {
+      flushing = null;
+    }
+  })();
+  return flushing;
+}
+
+export async function pendingSaves(): Promise<number> {
+  if (!supabase) return 0;
+  try { return loadQueue(await uid()).length; } catch { return 0; }
+}
+
+async function enqueue(op: Op) {
   if (!supabase) return;
   const me = await uid();
-  background(db().from('reading_logs').upsert({ user_id: me, day, chapter_idx: idx }, { ignoreDuplicates: true }), '읽기 저장');
+  saveQueue(me, coalesce(loadQueue(me), op));
+  void flushQueue();
 }
-export async function saveShare(day: string) {
-  if (!supabase) return;
-  const me = await uid();
-  background(db().from('shares').upsert({ user_id: me, day }, { ignoreDuplicates: true }), '공유 저장');
-}
-export async function saveHighlight(code: string, color: string | null) {
-  if (!supabase) return;
-  const me = await uid();
-  background(color
-    ? db().from('highlights').upsert({ user_id: me, verse_code: code, color })
-    : db().from('highlights').delete().eq('user_id', me).eq('verse_code', code), '형광펜 저장');
-}
-export async function saveStudyDay(day: string, seconds: number, breaks: number, runningSince: number | null) {
-  if (!supabase) return;
-  const me = await uid();
-  background(db().from('study_days').upsert({
-    user_id: me, day, seconds: Math.round(seconds), breaks,
-    running_since: runningSince ? new Date(runningSince).toISOString() : null,
-    last_seen: new Date().toISOString(),
-  }), '공부 시간 저장');
-}
-export async function saveExam(start: string, end: string, remove = false) {
-  if (!supabase) return;
-  const me = await uid();
-  background(remove
-    ? db().from('exam_periods').delete().eq('user_id', me).eq('starts', start).eq('ends', end)
-    : db().from('exam_periods').insert({ user_id: me, starts: start, ends: end }), '시험 기간 저장');
-}
+
+export const saveRead = (day: string, idx: number) => enqueue({ t: 'read', day, idx });
+export const saveShare = (day: string) => enqueue({ t: 'share', day });
+export const saveHighlight = (code: string, color: string | null) => enqueue({ t: 'hl', code, color });
+export const saveStudyDay = (day: string, seconds: number, breaks: number, runningSince: number | null) =>
+  enqueue({ t: 'study', day, seconds: Math.round(seconds), breaks, running: runningSince });
+export const saveExam = (start: string, end: string, remove = false) => enqueue({ t: 'exam', start, end, del: remove });
 
 // ---------------------------------------------------------------- rankings & live
 
@@ -463,7 +539,8 @@ export async function unreadCount(): Promise<number> {
 export async function markAllRead() {
   if (!supabase) { MOCK_NOTES.forEach((n) => { n.read = true; }); return; }
   const me = await uid();
-  background(db().from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', me).is('read_at', null), '알림 읽음');
+  // Best effort: if it fails the notifications simply stay unread and are marked next time.
+  await db().from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', me).is('read_at', null);
 }
 
 /** 분반에 알리기: returns how many classmates were notified. Once a day. */

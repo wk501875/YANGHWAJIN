@@ -17,6 +17,7 @@ export function Admin() {
   const gyoje = useRemote(data.pendingGyoje, []);
   const anon = useRemote(data.listAnon, []);
   const status = useRemote(data.studentStatus, []);
+  const inactive = useRemote(data.inactiveThisWeek, []);
   const { data: roster } = useRemote(data.listRoster, []);
   const onRoster = (m: data.MemberRow) => roster.find((r) => r.name === m.name && r.sex === m.sex);
   const { data: scores } = useRemote(data.classScores, []);
@@ -98,6 +99,15 @@ export function Admin() {
         <span className="tiny muted">승인하면 기도부탁이 기도제목 탭에 올라가고, 깨사모 중고등부 게시판에 쓴 임원 이름으로 올라가요.</span>
       </section>
 
+      {/* 이번 주 한 번도 안 읽은 학생 */}
+      <section className="card stack" style={{ gap: 6 }}>
+        <div className="row between"><h3>이번 주 아직 안 읽은 학생</h3><span className="small muted">월요일부터 · {inactive.data.length}명</span></div>
+        {inactive.error && <span className="small" style={{ color: 'var(--danger)' }}>{inactive.error}</span>}
+        {!inactive.loading && !inactive.error && inactive.data.length === 0 && <span className="small muted">모든 학생이 이번 주에 한 번 이상 읽었어요.</span>}
+        {inactive.data.map((w) => <div key={w.userid} className="list-row"><span className="name">{w.name}</span><span className="name-sub"> · {className(w.classId)}</span></div>)}
+        <span className="tiny muted">일요일 저녁 8시에 선생님께 숫자만 알림으로 가요. 이름은 여기서만 보여요.</span>
+      </section>
+
       {/* 학생 현황 */}
       <section className="card">
         <div className="card-head"><h3>학생 현황 · 이번 달</h3><span className="tiny muted">주일 출석은 시트 연동 후</span></div>
@@ -134,6 +144,7 @@ export function Admin() {
               run(data.announceAwards(month, { classId: word!.classId, score: wordScore(word!) }, { classId: study!.classId, score: studyScore(study!) }), '시상을 발표했어요', () => undefined);
             }}>확인하고 발표하기</button>
           : <span className="tiny muted">발표는 주임 선생님이 확인 후 해요.</span>}
+        <span className="tiny muted">매달 1일 오전 9시에 지난달 시상이 자동으로 발표돼요. 전날 밤 선생님께 미리 알려 드리고, 동점이면 주임 선생님이 정해요.</span>
       </section>
 
       {/* 역할 지정 (최고 관리자) */}

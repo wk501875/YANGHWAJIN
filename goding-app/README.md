@@ -72,3 +72,13 @@ npm run build      # dist/ 에 정적 파일 생성
 - 일산교회 `chId`=86, 일산 교회학교 중고등부 게시판 `boardId`=12962.
 - 교제록: 첨부 `/in/boardb_upload_json.php`(파일당 1번) → 글쓰기 `/in/boardb_write_json.php`. 수정 API 없음(삭제 후 재등록).
 - 고등부 달력 `/ex/church_schedule.php` (`act=groups`로 부서코드 찾기), 주암송 `/ex/bible_memory.php`.
+
+## 자동 알림 (pg_cron, 0006_automation.sql)
+| 시각 (한국) | 작업 |
+|---|---|
+| 매일 21:00 | `remind_unread()` 오늘 4장을 못 읽은 학생에게 알림 (시험 기간, 오늘 이미 '분반에 알리기'를 받은 학생은 제외) |
+| 일요일 20:00 | `weekly_digest()` 학생에게 이번 주 요약, 선생님에게 안 읽은 학생 수 |
+| 매일 21:05 | `awards_heads_up()` 말일 밤에만 선생님께 "내일 시상 발표" 안내 |
+| 매일 09:05 | `finalize_awards()` 1일에만 지난달 말씀왕·열공왕 자동 발표 (이미 발표했거나 동점이면 건너뜀) |
+
+각 작업은 `job_runs`에 기록해 같은 날 두 번 실행돼도 한 번만 보냅니다. 실제로 보내지 않고 대상만 보려면 `select * from remind_unread(true)` 처럼 `true`를 넘기세요.

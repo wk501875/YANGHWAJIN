@@ -28,6 +28,7 @@ export function Home() {
   const { data: birthdays } = useRemote(data.birthdaysToday, []);
   const { data: exams } = useRemote(data.examsThisWeek, []);
   const { data: unread } = useRemote(data.unreadCount, 0);
+  const { data: awards } = useRemote(data.recentAwards, []);
   const { data: notices } = useRemote(() => data.live() ? data.listPosts('notice', personOf(u).userid) : Promise.resolve([]), []);
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
   const myClass = scores.find((c) => c.classId === u.classId);
@@ -103,6 +104,13 @@ export function Home() {
             아직 안 읽은 {members - readToday}명에게 알리기
           </button>
           <span className="tiny muted">누가 보냈는지는 표시되지 않아요. 하루에 한 번 보낼 수 있어요.</span>
+        </section>
+      )}
+
+      {awards.length > 0 && (
+        <section className="card stack" style={{ gap: 6 }}>
+          <h3>{Number(awards[0].month.slice(5, 7))}월 시상</h3>
+          {awards.map((a) => <div key={a.category} className="row between small"><span>{a.category === 'word' ? '말씀왕' : '열공왕'}</span><b>{className(a.classId)}{a.classId === u.classId ? ' · 우리 반' : ''}</b></div>)}
         </section>
       )}
 

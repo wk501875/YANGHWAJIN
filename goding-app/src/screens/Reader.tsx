@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useBackClose } from '../lib/nav';
 import type { Verse } from '../api/types';
 import * as jbch from '../api/jbch';
 import { useApp } from '../store/AppStore';
@@ -13,6 +14,7 @@ export function Reader() {
   const { idx = '0' } = useParams();
   const i = Math.min(3, Math.max(0, Number(idx) || 0));
   const nav = useNavigate();
+  const loc = useLocation();
   const [params] = useSearchParams();
   const todayKey = dateKey(new Date());
   const day = /^\d{4}-\d{2}-\d{2}$/.test(params.get('d') ?? '') ? params.get('d')! : todayKey;
@@ -36,6 +38,10 @@ export function Reader() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c.ref]);
 
+  useBackClose(!!sel, () => setSel(null));
+  /** With the verse card open, the first tap on any bottom control just closes the card. */
+  const guard = (fn: () => void) => () => (sel ? setSel(null) : fn());
+
   const ref = (v: Verse) => `${c.bookName ?? ''} ${v.chapter}:${v.paragraph}`.trim();
 
   async function onShare(v: Verse) {
@@ -46,17 +52,23 @@ export function Reader() {
     setSel(null);
   }
 
+  /** Back to the reading list: pop if we came from it, otherwise replace so back doesn't revisit this chapter. */
+  function leave() {
+    if ((loc.state as { fromBible?: boolean } | null)?.fromBible) nav(-1);
+    else nav(`/bible${q}`, { replace: true });
+  }
+
   function finish() {
     markRead(i, day);
     const left = chapters.findIndex((_, k) => k !== i && !doneList.includes(k));
     toast(left === -1 ? (isToday ? '오늘 4장을 모두 읽었어요' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 읽기를 마쳤어요`) : '읽음으로 표시했어요');
-    if (left !== -1) nav(`/read/${left}${q}`, { replace: true }); else nav(`/bible${q}`);
+    if (left !== -1) nav(`/read/${left}${q}`, { replace: true, state: loc.state }); else leave();
   }
 
   return (
     <main className="page" style={{ paddingBottom: 140 }}>
       <div className="topbar" style={{ alignItems: 'center' }}>
-        <button className="circle-btn" onClick={() => nav(`/bible${q}`)} aria-label="읽기 목록으로"><Icon name="back" /></button>
+        <button className="circle-btn" onClick={guard(leave)} aria-label="읽기 목록으로"><Icon name="back" /></button>
         <div style={{ textAlign: 'center' }}>
           <div className="eyebrow">{isToday ? '오늘' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`} 맥체인 {i + 1} / 4</div>
           <div className="title" style={{ fontSize: 18 }}>{c.ref}</div>
@@ -125,9 +137,9 @@ export function Reader() {
 
       <div className="actionbar">
         <div className="in">
-          <button className="btn grey" onClick={() => nav(`/bible${q}`)} aria-label="목록"><Icon name="more" /></button>
-          <button className="btn" style={{ flex: 1 }} onClick={finish} disabled={done}><Icon name="check" /> {done ? '읽음' : '다 읽었어요'}</button>
-          <button className="btn grey" onClick={() => nav(`/read/${(i + 1) % 4}${q}`)} aria-label="다음 장"><Icon name="next" /></button>
+          <button className="btn grey" onClick={guard(leave)} aria-label="목록"><Icon name="more" /></button>
+          <button className="btn" style={{ flex: 1 }} onClick={guard(finish)} disabled={done}><Icon name="check" /> {done ? '읽음' : '다 읽었어요'}</button>
+          <button className="btn grey" onClick={guard(() => nav(`/read/${(i + 1) % 4}${q}`, { replace: true, state: loc.state }))} aria-label="다음 장"><Icon name="next" /></button>
         </div>
       </div>
     </main>

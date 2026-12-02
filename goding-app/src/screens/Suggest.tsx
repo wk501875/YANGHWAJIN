@@ -3,6 +3,7 @@ import type { Suggestion } from '../api/types';
 import * as data from '../api/data';
 import { personOf, useApp } from '../store/AppStore';
 import { useRemote } from '../lib/useRemote';
+import { useDraft } from '../lib/draft';
 import { Icon } from '../components/Icon';
 import { NameTag, PageHead } from '../components/ui';
 
@@ -15,7 +16,7 @@ export function Suggest() {
   const me = personOf(s.user!);
   const isTeacher = s.user!.role === 'teacher' || s.user!.role === 'admin';
   const list = useRemote(() => data.listSuggestions(me.userid), []);
-  const [title, setTitle] = useState('');
+  const [title, setTitle, clearTitle] = useDraft('suggest');
   const [reason, setReason] = useState<Record<string, string>>({});
   const run = (p: Promise<unknown>, ok?: string) => p.then(() => { if (ok) toast(ok); list.reload(); }).catch((e) => toast(e.message));
 
@@ -24,7 +25,7 @@ export function Suggest() {
       <PageHead back title="기능 건의" />
       <section className="card stack">
         <div className="field"><label htmlFor="sg">이런 기능이 있으면 좋겠어요</label><input id="sg" className="input" placeholder="예: 큐티 노트" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
-        <button className="btn" disabled={!title.trim()} onClick={() => { void run(data.addSuggestion(title.trim()), '건의를 접수했어요'); setTitle(''); }}>건의하기</button>
+        <button className="btn" disabled={!title.trim()} onClick={() => { void run(data.addSuggestion(title.trim()), '건의를 접수했어요'); clearTitle(); }}>건의하기</button>
         <span className="tiny muted">선생님이 검토하고 상태를 바꿔요. 완성되면 공지로 소개해요.</span>
       </section>
       {!list.loading && list.data.length === 0 && <div className="empty">아직 건의가 없어요. 첫 건의를 남겨 주세요.</div>}

@@ -17,7 +17,7 @@ export function Bible() {
   const q = isToday ? '' : `?d=${day}`;
   const chapters = readingFor(fromKey(day));
   const done = s.readDone[day] ?? [];
-  const go = (key: string) => setParams(key === todayKey ? {} : { d: key });
+  const go = (key: string) => setParams(key === todayKey ? {} : { d: key }, { replace: true });
 
   // 밀린 읽기: the last 7 days before today that are not finished (exam days excluded).
   const started = s.startedOn ?? (Object.keys(s.readDone).sort()[0] || todayKey);
@@ -44,7 +44,7 @@ export function Bible() {
           {chapters.map((c, i) => {
             const on = done.includes(i);
             return (
-              <Link key={i} to={`/read/${i}${q}`} className="list-row" style={{ padding: '14px 0' }}>
+              <Link key={i} to={`/read/${i}${q}`} state={{ fromBible: true }} className="list-row" style={{ padding: '14px 0' }}>
                 <span style={{ width: 26, height: 26, borderRadius: 8, display: 'grid', placeItems: 'center', background: on ? 'var(--accent)' : 'var(--sunk)', color: '#fff', flex: 'none' }}>
                   {on && <Icon name="check" size={15} stroke={3} />}
                 </span>

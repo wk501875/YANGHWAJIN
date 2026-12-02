@@ -14,7 +14,7 @@ const hms = (sec: number) => {
 };
 
 export function Study() {
-  const { s, startStudy, pauseStudy, takeBreakBible, addExam, removeExam, toast } = useApp();
+  const { s, startStudy, pauseStudy, completeBlock, takeBreakBible, addExam, removeExam, toast } = useApp();
   const { studySec } = useDerived();
   const nav = useNavigate();
   const [, tick] = useState(0);
@@ -31,13 +31,12 @@ export function Study() {
     return () => window.clearInterval(id);
   }, [running]);
 
-  // Every full hour: pause and ask for the Bible button before the next block.
+  // The hour is full: credit it, stop, and ask for the Bible break (also handled on other screens in App).
   useEffect(() => {
-    if (running && blockSec >= STUDY_BLOCK_SEC && !breakOpen) {
-      pauseStudy();
-      setBreakOpen(true);
-    }
-  }, [running, blockSec, breakOpen, pauseStudy]);
+    if (running && blockSec >= STUDY_BLOCK_SEC) completeBlock();
+  }, [running, blockSec, completeBlock]);
+  // Open the break sheet whenever a break becomes due; closing it leaves the due card below to reopen it.
+  useEffect(() => { if (s.study.breakDue) setBreakOpen(true); }, [s.study.breakDue]);
 
   const me = personOf(s.user!);
   const { data: live } = useRemote(data.studyingNow, [], [running]);
@@ -52,14 +51,15 @@ export function Study() {
 
       <section className="card stack" style={{ gap: 14 }}>
         <span className="label">{running ? '공부 중' : '오늘 공부한 시간'}</span>
-        {s.study.resumePending && <button className="btn soft" onClick={() => startStudy()}>쉬는 시간 끝 · 다음 1시간 시작</button>}
+        {s.study.breakDue && <button className="btn soft" onClick={() => setBreakOpen(true)}>1시간 공부 완료 · 쉬는 시간 열기</button>}
+        {s.study.resumePending && !s.study.breakDue && <button className="btn soft" onClick={() => startStudy()}>쉬는 시간 끝 · 다음 1시간 시작</button>}
         <span className="num" style={{ fontSize: 48, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1 }}>{hms(studySec)}</span>
         <div className="stack" style={{ gap: 6 }}>
           <div className="bar"><i style={{ width: `${(Math.min(blockSec, STUDY_BLOCK_SEC) / STUDY_BLOCK_SEC) * 100}%` }} /></div>
-          <div className="row between tiny muted"><span>이번 1시간 {Math.floor(blockSec / 60)}분</span><span>60분이 되면 성경을 펼쳐요</span></div>
+          <div className="row between tiny muted"><span>이번 1시간 {Math.floor(blockSec / 60)}분</span><span>{s.study.breakDue ? '성경을 읽고 다음 1시간을 시작해요' : '화면이 꺼져도 1시간까지는 세요'}</span></div>
         </div>
         <div className="row" style={{ gap: 8 }}>
-          <button className="btn" style={{ flex: 1 }} onClick={() => (running ? pauseStudy() : startStudy())}>
+          <button className="btn" style={{ flex: 1 }} disabled={!!s.study.breakDue} onClick={() => (running ? pauseStudy() : startStudy())}>
             <Icon name={running ? 'pause' : 'play'} /> {running ? '잠깐 멈추기' : '공부 시작'}
           </button>
           <button className="btn grey" onClick={() => { pauseStudy(); setBreakOpen(true); }}>쉬는 시간 보기</button>

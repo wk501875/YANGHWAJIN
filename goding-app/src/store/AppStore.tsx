@@ -11,7 +11,6 @@ import { dateKey } from '../lib/mccheyne';
 
 export const STUDY_BLOCK_SEC = 60 * 60; // 1시간마다 쉬는 시간
 export const STUDY_DAILY_CAP_SEC = 12 * 60 * 60;
-export const STUDY_AWAY_GRACE_MS = 10 * 60 * 1000; // leaving the app longer than this stops the timer at the moment you left
 
 interface State {
   hash: string | null;
@@ -24,7 +23,7 @@ interface State {
   streakBase: number; // days before the first local record
   sharedOn: Record<string, true>;
   highlights: Record<string, 'yellow' | 'mint' | 'blue'>;
-  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number; lastSeen?: number; resumePending?: boolean; breaksToday?: number };
+  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number; resumePending?: boolean; breakDue?: boolean; breaksToday?: number };
   exams: Array<{ start: string; end: string }>;
 }
 
@@ -72,7 +71,7 @@ function useStoreValue() {
   }, [s]);
 
   // Mirror the study timer to the server whenever it starts, stops or counts a break.
-  const studySig = `${s.study.runningSince ?? 0}|${Math.round(s.study.todaySec)}|${s.study.breaksToday ?? 0}|${s.study.lastSeen ?? 0}`;
+  const studySig = `${s.study.runningSince ?? 0}|${Math.round(s.study.todaySec)}|${s.study.breaksToday ?? 0}`;
   useEffect(() => {
     if (!s.hash || !s.user?.approved) return;
     void data.saveStudyDay(s.study.todayKey, s.study.todaySec, s.study.breaksToday ?? 0, s.study.runningSince);
@@ -133,8 +132,10 @@ function useStoreValue() {
       });
     },
 
-    startStudy() { update((p) => ({ study: { ...p.study, runningSince: Date.now(), lastSeen: Date.now(), resumePending: false, blockStart: p.study.blockStart || 0 } })); },
-    /** Stop the timer. `at` = when to stop counting (defaults to now); never counts past the end of the current hour. */
+    /** Not while a break is due: the Bible button after each hour is what lets the next hour begin. */
+    startStudy() { update((p) => (p.study.breakDue ? {} : { study: { ...p.study, runningSince: Date.now(), resumePending: false, blockStart: p.study.blockStart || 0 } })); },
+    /** Stop the timer. Time counts up to `at` (default now) but never past the end of the current hour,
+     * so a phone left running while the screen is off is credited for at most the rest of that hour. */
     pauseStudy(at?: number) {
       update((p) => {
         if (!p.study.runningSince) return {};
@@ -145,12 +146,20 @@ function useStoreValue() {
         return { study: { ...p.study, runningSince: null, todaySec, blockStart: p.study.blockStart + add, totalHours: Math.round((p.study.totalHours + counted / 3600) * 10) / 10 } };
       });
     },
-    /** Called every few seconds while the timer runs and the app is on screen. */
-    heartbeat() { update((p) => (p.study.runningSince ? { study: { ...p.study, lastSeen: Date.now() } } : {})); },
-    takeBreakBible() {
-      update((p) => ({ study: { ...p.study, breaks: p.study.breaks + 1, breaksToday: (p.study.breaksToday ?? 0) + 1, blockStart: 0, runningSince: null, resumePending: true } }));
+    /** The hour is full: stop the timer (crediting exactly that hour) and require the Bible break before the next one. */
+    completeBlock() {
+      update((p) => {
+        if (!p.study.runningSince) return {};
+        const add = Math.min((Date.now() - p.study.runningSince) / 1000, Math.max(0, STUDY_BLOCK_SEC - p.study.blockStart));
+        const todaySec = Math.min(STUDY_DAILY_CAP_SEC, p.study.todaySec + add);
+        const counted = todaySec - p.study.todaySec;
+        return { study: { ...p.study, runningSince: null, todaySec, blockStart: STUDY_BLOCK_SEC, breakDue: true, totalHours: Math.round((p.study.totalHours + counted / 3600) * 10) / 10 } };
+      });
     },
-    resumeStudy() { update((p) => ({ study: { ...p.study, runningSince: Date.now(), lastSeen: Date.now(), resumePending: false } })); },
+    takeBreakBible() {
+      update((p) => ({ study: { ...p.study, breaks: p.study.breaks + 1, breaksToday: (p.study.breaksToday ?? 0) + 1, blockStart: 0, runningSince: null, resumePending: true, breakDue: false } }));
+    },
+    resumeStudy() { update((p) => ({ study: { ...p.study, runningSince: Date.now(), resumePending: false } })); },
     dismissResume() { update((p) => ({ study: { ...p.study, resumePending: false } })); },
     addExam(start: string, end: string) { update((p) => ({ exams: [...p.exams, { start, end }] })); void data.saveExam(start, end); },
     setReaderSize(px: number) { update(() => ({ readerSize: Math.min(24, Math.max(15, px)) })); },

@@ -238,10 +238,11 @@ export async function classToday(classId: string): Promise<{ done: number; membe
 
 export async function studyingNow(): Promise<Array<{ who: Person; minutes: number }>> {
   if (!supabase) return mock.STUDYING_NOW;
-  const fresh = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  // Studying = timer started within the last hour (+5 min): a phone left with the screen off still counts until the hour ends.
+  const fresh = new Date(Date.now() - 65 * 60 * 1000).toISOString();
   const rows = check(await db().from('study_days').select(`seconds, running_since, profiles!inner(${PROFILE})`)
-    .eq('day', today()).not('running_since', 'is', null).gte('last_seen', fresh), '공부 중') as unknown as Array<{ seconds: number; running_since: string; profiles: ProfileRow }>;
-  return rows.map((r) => ({ who: person(r.profiles), minutes: Math.round((r.seconds + (Date.now() - Date.parse(r.running_since)) / 1000) / 60) }))
+    .eq('day', today()).not('running_since', 'is', null).gte('running_since', fresh), '공부 중') as unknown as Array<{ seconds: number; running_since: string; profiles: ProfileRow }>;
+  return rows.map((r) => ({ who: person(r.profiles), minutes: Math.round((r.seconds + Math.min(3600, (Date.now() - Date.parse(r.running_since)) / 1000)) / 60) }))
     .sort((a, b) => b.minutes - a.minutes);
 }
 

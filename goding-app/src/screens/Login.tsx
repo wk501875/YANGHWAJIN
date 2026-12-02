@@ -19,7 +19,7 @@ export function Login() {
       const me = await jbch.getMe(hash);
       signIn(hash, {
         id: me.id, userid: me.userid, username: me.username, sex: me.sex, chid: me.chid, churchname: me.churchname, birth: me.birth, avatar: me.avatar,
-        role: (me.role as AppUser['role']) ?? 'student', classId: me.class_id ?? null, approved: me.approved ?? false, title: me.title ?? undefined,
+        role: (me.role as AppUser['role']) ?? 'student', classId: me.class_id ?? null, approved: me.approved ?? false, title: me.title ?? undefined, signupKind: me.signup_kind ?? null,
       });
     } catch (x) {
       setErr(x instanceof Error ? x.message : '로그인하지 못했어요.');

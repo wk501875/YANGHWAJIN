@@ -87,7 +87,7 @@ function useProfileSync() {
     if (!signedIn) return;
     const sync = () => getMe(s.hash!).then((me) => setUser({
       username: me.username, sex: me.sex, avatar: me.avatar, birth: me.birth,
-      role: (me.role as Role) ?? 'student', classId: me.class_id ?? null, approved: !!me.approved, title: me.title ?? undefined,
+      role: (me.role as Role) ?? 'student', classId: me.class_id ?? null, approved: !!me.approved, title: me.title ?? undefined, signupKind: me.signup_kind ?? null,
     })).then(() => Promise.all([
       data.listClasses().then(setClasses),
       data.loadMyRecords().then((r) => r && applyRecords(r)),
@@ -188,7 +188,7 @@ export function App() {
 
   let body;
   if (!s.hash || !u) body = <Login />;
-  else if (!u.approved || (!u.classId && !u.title)) body = <Onboarding />;
+  else if (!u.approved || (!u.classId && !u.title && u.role !== 'teacher' && u.role !== 'admin')) body = <Onboarding />;
   else {
     body = (
       <Routes>

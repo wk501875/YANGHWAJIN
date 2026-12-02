@@ -27,7 +27,7 @@ export function Admin() {
   const [editing, setEditing] = useState<data.MemberRow | null>(null);
   const [filter, setFilter] = useState('');
 
-  const pendingMembers = members.data.filter((m) => !m.approved && m.classId);
+  const pendingMembers = members.data.filter((m) => !m.approved && (m.classId || m.signupKind));
   const pendingGyoje = gyoje.data.filter((g) => g.gyoje?.status === 'pending');
   const word = rank(scores, wordScore, (x) => x.participatingRead)[0];
   const study = rank(scores, studyScore, (x) => x.participatingStudy)[0];
@@ -59,23 +59,35 @@ export function Admin() {
       <section id="approve" className="card stack">
         <div className="row between"><h3>가입 승인</h3><span className="small muted">{pendingMembers.length}명</span></div>
         {pendingMembers.length === 0 && <span className="small muted">기다리는 사람이 없어요.</span>}
-        {pendingMembers.map((m) => (
+        {pendingMembers.map((m) => {
+          const r = onRoster(m);
+          const staffRoster = !!r && r.kind !== 'student';
+          const teacherClaim = m.signupKind === 'teacher' && !staffRoster;
+          const isTeacher = staffRoster || teacherClaim;
+          const sel = pick[m.id] ?? m.classId;
+          return (
           <div key={m.id} className="stack" style={{ gap: 8, paddingBottom: 12, borderBottom: '1px solid var(--sunk)' }}>
             <div className="row between">
-              <span><b>{m.name}</b> <span className="muted small">· {m.sex} · 깨사모 {m.loginId}</span></span>
-              {onRoster(m)
-                ? <span className="tag green">명단 일치{onRoster(m)!.kind === 'student' ? ` · ${className(onRoster(m)!.classId)}` : ' · 교사'}</span>
-                : <span className="tag red">명단에 없음</span>}
+              <span><b>{m.name}</b>{isTeacher ? ' 선생님' : ''} <span className="muted small">· {m.sex} · 깨사모 {m.loginId}</span></span>
+              {staffRoster
+                ? <span className="tag green">명단 일치 · 교사</span>
+                : teacherClaim
+                  ? <span className="tag blue">선생님으로 가입 · 명단에 없음</span>
+                  : r ? <span className="tag green">명단 일치 · {className(r.classId)}</span> : <span className="tag red">명단에 없음</span>}
             </div>
             <div className="row" style={{ gap: 8 }}>
-              <select className="input" style={{ flex: 1 }} aria-label="분반" value={pick[m.id] ?? m.classId} onChange={(e) => setPick({ ...pick, [m.id]: e.target.value })}>
-                {classList().filter((c) => c.name.includes(m.sex)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <select className="input" style={{ flex: 1 }} aria-label="분반" value={sel} onChange={(e) => setPick({ ...pick, [m.id]: e.target.value })}>
+                {isTeacher && <option value="">분반 없음</option>}
+                {classList().filter((c) => isTeacher || c.name.includes(m.sex)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-              <button className="btn sm" onClick={() => run(data.approveMember(m.id, pick[m.id] ?? m.classId), `${m.name} 승인했어요`, members.reload)}>승인</button>
-              <ConfirmButton label="거절" confirmLabel="정말 거절" onConfirm={() => run(data.rejectMember(m.id), '분반을 다시 고르도록 돌려보냈어요', members.reload)} />
+              {teacherClaim && !isAdmin
+                ? <span className="tiny muted" style={{ flex: 'none' }}>주임 선생님이 승인해요</span>
+                : <button className="btn sm" disabled={!isTeacher && !sel} onClick={() => run(data.approveMember(m.id, sel || null, teacherClaim), `${m.name} 승인했어요`, members.reload)}>{teacherClaim ? '교사로 승인' : '승인'}</button>}
+              <ConfirmButton label="거절" confirmLabel="정말 거절" onConfirm={() => run(data.rejectMember(m.id), '다시 고르도록 돌려보냈어요', members.reload)} />
             </div>
           </div>
-        ))}
+          );
+        })}
       </section>
 
       {/* 교제록 승인 */}

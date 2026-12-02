@@ -18,6 +18,7 @@ export interface AppUser extends Member {
   classId: string | null; // 분반 id; null for 주임·차장
   title?: string; // 직분 shown instead of 분반 (예: 주임, 자매차장)
   approved: boolean;
+  signupKind?: 'student' | 'teacher' | null; // what the person said they are when signing up
 }
 
 export interface ClassGroup {

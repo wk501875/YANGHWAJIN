@@ -2,13 +2,14 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useApp, useDerived } from '../store/AppStore';
 import { dateKey, fromKey, readingFor } from '../lib/mccheyne';
 import { Icon } from '../components/Icon';
+import { shareRange } from '../lib/share';
 import { WEEKDAYS } from '../components/ui';
 
 const label = (d: Date) => `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}`;
 const shift = (key: string, n: number) => { const d = fromKey(key); d.setDate(d.getDate() + n); return dateKey(d); };
 
 export function Bible() {
-  const { s } = useApp();
+  const { s, toast } = useApp();
   const { streak, monthChapters, sharedToday } = useDerived();
   const [params, setParams] = useSearchParams();
   const todayKey = dateKey(new Date());
@@ -57,6 +58,13 @@ export function Bible() {
               </Link>
             );
           })}
+        </div>
+        <div style={{ padding: '4px 8px 8px' }}>
+          <button className="btn soft full" onClick={async () => {
+            const r = await shareRange(chapters.map((c) => c.ref));
+            if (r === 'copied') toast('복사했어요. 카톡방에 붙여 넣어 보내세요');
+            else if (r === 'failed') toast('공유하지 못했어요');
+          }}><Icon name="share" /> 카톡방에 {isToday ? '오늘' : '이날'} 범위 공유</button>
         </div>
       </section>
 

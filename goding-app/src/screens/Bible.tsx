@@ -61,7 +61,7 @@ export function Bible() {
         </div>
         <div style={{ padding: '4px 8px 8px' }}>
           <button className="btn soft full" onClick={async () => {
-            const r = await shareRange(chapters.map((c) => c.ref));
+            const r = await shareRange(chapters.map((c) => c.ref), fromKey(day));
             if (r === 'copied') toast('복사했어요. 카톡방에 붙여 넣어 보내세요');
             else if (r === 'failed') toast('공유하지 못했어요');
           }}><Icon name="share" /> 카톡방에 {isToday ? '오늘' : '이날'} 범위 공유</button>

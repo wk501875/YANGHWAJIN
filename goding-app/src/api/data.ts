@@ -480,6 +480,60 @@ export async function announceAwards(month: string, word: { classId: string; sco
 
 export const live = () => !!supabase;
 
+// ---------------------------------------------------------------- 공지 읽음 확인, 이번 주 현황, 지난달 시상
+
+const seenNotices = new Set<string>();
+/** The notice tab opened: record that I saw these notices (once per session each). */
+export async function markNoticesRead(ids: string[]): Promise<void> {
+  const fresh = ids.filter((i) => !seenNotices.has(i));
+  if (!supabase || !fresh.length) return;
+  fresh.forEach((i) => seenNotices.add(i));
+  const me = await uid();
+  const { error } = await db().from('notice_reads').upsert(fresh.map((post_id) => ({ post_id, user_id: me })), { onConflict: 'post_id,user_id', ignoreDuplicates: true });
+  if (error) fresh.forEach((i) => seenNotices.delete(i)); // try again next time
+}
+
+/** Teachers: notice id → how many of the joined students have read it. */
+export async function noticeSummary(): Promise<Record<string, { reads: number; total: number }>> {
+  if (!supabase) return Object.fromEntries(M.posts.filter((p) => p.kind === 'notice').map((p) => [p.id, { reads: 2, total: 5 }]));
+  const rows = check(await db().rpc('notice_read_summary'), '공지 읽음') as unknown as Array<{ post_id: string; reads: number; total: number }>;
+  return Object.fromEntries(rows.map((r) => [r.post_id, { reads: Number(r.reads), total: Number(r.total) }]));
+}
+
+export async function noticeReaders(postId: string): Promise<Array<{ who: Person; read: boolean }>> {
+  if (!supabase) return mock.STUDENTS.slice(0, 14).map((r, i) => ({ who: r.who, read: i % 3 === 0 }));
+  const rows = check(await db().rpc('notice_readers', { p_post: postId }), '공지 읽음') as unknown as Array<{ user_id: string; read: boolean }>;
+  const ids = rows.map((r) => r.user_id);
+  const people = ids.length ? check(await db().from('profiles').select(PROFILE).in('id', ids), '회원') as unknown as ProfileRow[] : [];
+  const byId = new Map(people.map((p) => [p.id, p]));
+  return rows.flatMap((r) => { const p = byId.get(r.user_id); return p ? [{ who: person(p), read: r.read }] : []; })
+    .sort((a, b) => Number(a.read) - Number(b.read) || a.who.name.localeCompare(b.who.name, 'ko'));
+}
+
+export async function nudgeNotice(postId: string): Promise<number> {
+  if (!supabase) return 5;
+  const n = check(await db().rpc('nudge_notice', { p_post: postId }), '다시 알리기');
+  return Number(n);
+}
+
+/** Teachers: students who haven't read anything since Monday. */
+export async function inactiveThisWeek(): Promise<Person[]> {
+  if (!supabase) return mock.STUDENTS.filter((r) => r.chapters === 0).map((r) => r.who);
+  const rows = check(await db().rpc('inactive_this_week'), '이번 주 현황') as unknown as Array<{ user_id: string }>;
+  const ids = rows.map((r) => r.user_id);
+  if (!ids.length) return [];
+  const people = check(await db().from('profiles').select(PROFILE).in('id', ids), '회원') as unknown as ProfileRow[];
+  return people.map(person).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+}
+
+/** Awards announced in the last week, newest first (shown on Home for a few days). */
+export async function recentAwards(): Promise<Array<{ category: 'word' | 'study'; classId: string; month: string }>> {
+  if (!supabase) return [];
+  const since = new Date(Date.now() - 7 * 86400000).toISOString();
+  const rows = check(await db().from('awards').select('month, category, class_id').gte('announced_at', since).order('announced_at', { ascending: false }), '시상') as Array<{ month: string; category: 'word' | 'study'; class_id: string }>;
+  return rows.map((r) => ({ category: r.category, classId: r.class_id, month: r.month }));
+}
+
 // ---------------------------------------------------------------- student status (staff)
 
 export interface StudentStatus { who: Person; joined: boolean; chapters: number; hours: number; saturdays: number; saturdayTotal: number; missedTwo: boolean }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { BoardKind } from '../api/types';
 import * as data from '../api/data';
@@ -7,7 +7,7 @@ import { personOf, useApp } from '../store/AppStore';
 import { useRemote } from '../lib/useRemote';
 import { useDraft } from '../lib/draft';
 import { Icon } from '../components/Icon';
-import { ConfirmButton, NameTag, Sheet, timeAgo } from '../components/ui';
+import { ConfirmButton, NameTag, Sheet, nameLabel, timeAgo } from '../components/ui';
 
 const TABS: Array<[BoardKind, string]> = [['notice', '공지'], ['gyoje', '교제록'], ['class', '분반 활동'], ['prayer', '기도제목']];
 
@@ -22,12 +22,42 @@ function Photos({ urls, n }: { urls: string[]; n: number }) {
   );
 }
 
-function PostCard({ post, staff, reload }: { post: BoardPost; staff: boolean; reload: () => void }) {
+/** Teachers: who has and hasn't read a notice, with a button to remind the rest. */
+function ReadSheet({ post, onClose }: { post: BoardPost; onClose: () => void }) {
+  const { toast } = useApp();
+  const list = useRemote(() => data.noticeReaders(post.id), []);
+  const unread = list.data.filter((r) => !r.read);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      <div className="bold">{post.title ?? '공지'} · 읽음 확인</div>
+      <div className="small muted">앱에 가입한 학생 기준이에요. {list.loading ? '불러오는 중…' : `${list.data.length - unread.length}/${list.data.length}명이 읽었어요.`}</div>
+      {list.error && <div className="small" style={{ color: 'var(--danger)' }}>{list.error}</div>}
+      {unread.length > 0 && (
+        <>
+          <div className="tiny muted bold">아직 안 읽은 학생 {unread.length}명</div>
+          <div style={{ maxHeight: 260, overflowY: 'auto' }}>
+            {unread.map((r) => { const n = nameLabel(r.who); return <div key={r.who.userid} className="list-row"><span className="name">{n.main}</span>{n.sub && <span className="name-sub"> · {n.sub}</span>}</div>; })}
+          </div>
+          <ConfirmButton className="btn full" label={`안 읽은 ${unread.length}명에게 다시 알리기`} confirmLabel="정말 보낼까요? 한 번 더 누르세요" onConfirm={() => {
+            if (busy) return; setBusy(true);
+            data.nudgeNotice(post.id).then((n) => { toast(`${n}명에게 알림을 보냈어요`); onClose(); }).catch((e) => toast(e.message)).finally(() => setBusy(false));
+          }} />
+        </>
+      )}
+      {!list.loading && !list.error && unread.length === 0 && <div className="small">모두 읽었어요 🎉</div>}
+      <button className="btn soft full" onClick={onClose}>닫기</button>
+    </div>
+  );
+}
+
+function PostCard({ post, staff, reload, readInfo }: { post: BoardPost; staff: boolean; reload: () => void; readInfo?: { reads: number; total: number } }) {
   const { s, toast } = useApp();
   const me = personOf(s.user!);
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [readOpen, setReadOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const act = (p: Promise<unknown>, ok?: string) => p.then(() => { if (ok) toast(ok); reload(); }).catch((e) => toast(e.message));
 
@@ -58,7 +88,9 @@ function PostCard({ post, staff, reload }: { post: BoardPost; staff: boolean; re
         </button>
         {post.kind !== 'notice' && <button className="react" onClick={() => setOpen((o) => !o)}><Icon name="comment" /> 댓글 {post.comments.length}</button>}
         {post.prayer?.answered && <span className="tag green">응답됐어요</span>}
+        {staff && post.kind === 'notice' && readInfo && <button className="react" onClick={() => setReadOpen(true)}><Icon name="check" /> 읽음 {readInfo.reads}/{readInfo.total}명</button>}
       </div>
+      <Sheet open={readOpen} onClose={() => setReadOpen(false)} label="공지 읽음 확인"><ReadSheet post={post} onClose={() => setReadOpen(false)} /></Sheet>
       {post.kind === 'gyoje' && <span className="tiny muted">{post.jbchPosted ? '깨사모 중고등부 게시판에도 올라갔어요.' : '깨사모 게시판 게시를 기다리는 중이에요.'}</span>}
 
       {(open || post.comments.length > 0) && post.kind !== 'notice' && (
@@ -139,6 +171,13 @@ export function Board() {
   const posts = useRemote(() => data.listPosts(tab, me.userid), [], [tab]);
   const anonList = useRemote(() => (tab === 'prayer' ? data.listAnon() : Promise.resolve([])), [], [tab]);
   const pending = useRemote(() => (tab === 'gyoje' && u.role !== 'student' ? data.pendingGyoje() : Promise.resolve([])), [], [tab]);
+  const readInfo = useRemote(() => (tab === 'notice' && staff ? data.noticeSummary() : Promise.resolve({})), {} as Record<string, { reads: number; total: number }>, [tab]);
+  // Seeing the notice tab counts as reading the notices on it.
+  useEffect(() => {
+    if (tab !== 'notice' || posts.loading) return;
+    const ids = posts.data.filter((p) => !p.mine).map((p) => p.id);
+    if (ids.length) void data.markNoticesRead(ids);
+  }, [tab, posts.loading, posts.data]);
   const myAnon = anonList.data.filter((a) => a.by.userid === me.userid);
 
   return (
@@ -208,7 +247,7 @@ export function Board() {
 
       {posts.error && <div className="card small" style={{ color: 'var(--danger)' }}>{posts.error}</div>}
       {!posts.loading && posts.data.length === 0 && !posts.error && <div className="empty">아직 글이 없어요.</div>}
-      {posts.data.map((p) => <PostCard key={p.id} post={p} staff={staff} reload={posts.reload} />)}
+      {posts.data.map((p) => <PostCard key={p.id} post={p} staff={staff} reload={posts.reload} readInfo={readInfo.data[p.id]} />)}
     </main>
   );
 }

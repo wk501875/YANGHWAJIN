@@ -280,21 +280,29 @@ export async function birthdaysToday(): Promise<Person[]> {
 
 // ---------------------------------------------------------------- members & approval (staff)
 
-export interface MemberRow extends Person { id: string; approved: boolean; sex: string; userid: string; loginId: string }
+export interface MemberRow extends Person { id: string; approved: boolean; sex: string; userid: string; loginId: string; signupKind?: 'student' | 'teacher' | null }
 
 export async function listMembers(): Promise<MemberRow[]> {
   if (!supabase) return M.members.map((m) => ({ ...m }));
-  const rows = check(await db().from('profiles').select('id, userid, name, sex, class_id, role, title, approved').order('name'), '회원 목록') as Array<ProfileRow & { userid: string; sex: string; approved: boolean }>;
-  return rows.map((r) => ({ ...person(r), id: r.id, approved: r.approved, sex: r.sex, loginId: r.userid }));
+  const rows = check(await db().from('profiles').select('id, userid, name, sex, class_id, role, title, approved, signup_kind').order('name'), '회원 목록') as Array<ProfileRow & { userid: string; sex: string; approved: boolean; signup_kind: 'student' | 'teacher' | null }>;
+  return rows.map((r) => ({ ...person(r), id: r.id, approved: r.approved, sex: r.sex, loginId: r.userid, signupKind: r.signup_kind }));
 }
-export async function approveMember(id: string, classId: string) {
-  if (!supabase) { const m = M.members.find((x) => x.id === id); if (m) { m.approved = true; m.classId = classId; } return; }
+/** asTeacher: the head teacher approves someone as a teacher (class may be empty for 부장·교역자). */
+export async function approveMember(id: string, classId: string | null, asTeacher = false) {
+  if (!supabase) { const m = M.members.find((x) => x.id === id); if (m) { m.approved = true; m.classId = classId ?? ''; if (asTeacher) m.role = 'teacher'; } return; }
   const me = await uid();
-  check(await db().from('profiles').update({ approved: true, class_id: classId, approved_by: me }).eq('id', id), '승인');
+  check(await db().from('profiles').update({ approved: true, class_id: classId, approved_by: me, ...(asTeacher ? { role: 'teacher' } : {}) }).eq('id', id), '승인');
+}
+
+/** The sign-up request: who I am (student / teacher) and, for students, my class. */
+export async function submitSignup(kind: 'student' | 'teacher', classId: string | null) {
+  if (!supabase) return;
+  const me = await uid();
+  check(await db().from('profiles').update({ class_id: classId, signup_kind: kind }).eq('id', me), '가입 요청');
 }
 export async function rejectMember(id: string) {
   if (!supabase) { M.members = M.members.filter((x) => x.id !== id); return; }
-  check(await db().from('profiles').update({ approved: false, class_id: null }).eq('id', id), '거절');
+  check(await db().from('profiles').update({ approved: false, class_id: null, signup_kind: null }).eq('id', id), '거절');
 }
 export async function updateMember(id: string, patch: { role?: Role; class_id?: string | null; title?: string | null }) {
   if (!supabase) { const m = M.members.find((x) => x.id === id); if (m) Object.assign(m, { role: patch.role ?? m.role, classId: patch.class_id === undefined ? m.classId : patch.class_id ?? '', title: patch.title ?? undefined }); return; }

@@ -32,7 +32,7 @@ export async function logout(): Promise<void> {
 }
 
 /** My profile (filled by the login function from 깨사모 회원정보). */
-export async function getMe(hash: string): Promise<Member & { role?: string; class_id?: string | null; approved?: boolean; title?: string | null }> {
+export async function getMe(hash: string): Promise<Member & { role?: string; class_id?: string | null; approved?: boolean; title?: string | null; signup_kind?: 'student' | 'teacher' | null }> {
   if (!supabase) return mock.me(hash);
   const { data: u, error: ue } = await supabase.auth.getUser();
   if (ue?.status === 401 || ue?.status === 403 || (!ue && !u.user)) throw new SessionExpired('다시 로그인해 주세요.');
@@ -43,7 +43,7 @@ export async function getMe(hash: string): Promise<Member & { role?: string; cla
   return {
     id: data.id, userid: data.userid, username: data.name, sex: data.sex, chid: data.church_id ?? '', churchname: '일산',
     birth: data.birth_md ? `2000-${data.birth_md}` : undefined, avatar: data.avatar ?? undefined,
-    role: data.role, class_id: data.class_id, approved: data.approved, title: data.title,
+    role: data.role, class_id: data.class_id, approved: data.approved, title: data.title, signup_kind: data.signup_kind,
   };
 }
 

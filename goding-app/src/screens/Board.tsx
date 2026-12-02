@@ -5,6 +5,7 @@ import * as data from '../api/data';
 import type { BoardPost } from '../api/data';
 import { personOf, useApp } from '../store/AppStore';
 import { useRemote } from '../lib/useRemote';
+import { useDraft } from '../lib/draft';
 import { Icon } from '../components/Icon';
 import { NameTag, Sheet, timeAgo } from '../components/ui';
 
@@ -101,8 +102,8 @@ function PostCard({ post, staff, reload }: { post: BoardPost; staff: boolean; re
 
 function Composer({ kind, onDone }: { kind: BoardKind; onDone: () => void }) {
   const { toast } = useApp();
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const [title, setTitle, clearTitle] = useDraft(`board:${kind}:title`);
+  const [body, setBody, clearBody] = useDraft(`board:${kind}:body`);
   const [photos, setPhotos] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const needsTitle = kind !== 'prayer';
@@ -115,7 +116,7 @@ function Composer({ kind, onDone }: { kind: BoardKind; onDone: () => void }) {
       )}
       <button className="btn" disabled={busy || !body.trim() || (needsTitle && !title.trim())} onClick={async () => {
         setBusy(true);
-        try { await data.createPost(kind, body.trim(), needsTitle ? title.trim() : undefined, photos); toast('올렸어요'); setTitle(''); setBody(''); setPhotos([]); onDone(); }
+        try { await data.createPost(kind, body.trim(), needsTitle ? title.trim() : undefined, photos); toast('올렸어요'); clearTitle(); clearBody(); setPhotos([]); onDone(); }
         catch (e) { toast(e instanceof Error ? e.message : '올리지 못했어요'); }
         finally { setBusy(false); }
       }}>{busy ? '올리는 중…' : '올리기'}</button>
@@ -132,7 +133,7 @@ export function Board() {
   const staff = u.role === 'teacher' || u.role === 'admin';
   const canNotice = u.role !== 'student';
   const [writing, setWriting] = useState(false);
-  const [prayer, setPrayer] = useState('');
+  const [prayer, setPrayer, clearPrayer] = useDraft('board:prayer');
   const [anon, setAnon] = useState(false);
   const [replies, setReplies] = useState<Record<string, string>>({});
   const posts = useRemote(() => data.listPosts(tab, me.userid), [], [tab]);
@@ -144,7 +145,7 @@ export function Board() {
     <main className="page">
       <div className="topbar"><span className="title">게시판</span></div>
       <div className="chips" role="group" aria-label="게시판 종류">
-        {TABS.map(([k, l]) => <button key={k} className="chip" aria-pressed={tab === k} onClick={() => { setParams({ tab: k }); setWriting(false); }}>{l}</button>)}
+        {TABS.map(([k, l]) => <button key={k} className="chip" aria-pressed={tab === k} onClick={() => { setParams({ tab: k }, { replace: true }); setWriting(false); }}>{l}</button>)}
       </div>
 
       {tab === 'notice' && canNotice && (writing ? <Composer kind="notice" onDone={() => { setWriting(false); posts.reload(); }} /> : <button className="btn soft full" onClick={() => setWriting(true)}><Icon name="pen" /> 공지 쓰기</button>)}
@@ -170,7 +171,7 @@ export function Board() {
             try {
               if (anon) { await data.addAnon(prayer.trim()); toast('선생님께만 전달했어요'); anonList.reload(); }
               else { await data.createPost('prayer', prayer.trim()); toast('기도제목을 올렸어요'); posts.reload(); }
-              setPrayer(''); setAnon(false);
+              clearPrayer(); setAnon(false);
             } catch (e) { toast(e instanceof Error ? e.message : '올리지 못했어요'); }
           }}>올리기</button>
         </section>

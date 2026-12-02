@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { useTabNav } from './lib/nav';
 import type { Role } from './api/types';
 import { getMe, isMock, SessionExpired } from './api/jbch';
 import * as data from './api/data';
@@ -32,18 +33,30 @@ const TABS = [
 
 function TabBar() {
   const loc = useLocation();
+  const go = useTabNav();
   if (loc.pathname.startsWith('/read/') || loc.pathname === '/gyoje/write') return null;
+  // The tab of the screen you are on: sub-screens like /more/badges highlight 더보기.
+  const current = TABS.find((t) => (t.to === '/' ? loc.pathname === '/' : loc.pathname === t.to || loc.pathname.startsWith(`${t.to}/`)))?.to
+    ?? (loc.pathname === '/notifications' ? '/' : '');
   return (
     <nav className="tabbar" aria-label="메뉴">
       <div className="in">
         {TABS.map((t) => (
-          <NavLink key={t.to} to={t.to} end={t.to === '/'}>
+          <a key={t.to} href={`#${t.to}`} aria-current={current === t.to ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(t.to); }}>
             <Icon name={t.icon} /><span>{t.label}</span>
-          </NavLink>
+          </a>
         ))}
       </div>
     </nav>
   );
+}
+
+/** New screens open at the top; going back restores the old position (the browser does that on POP). */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  const type = useNavigationType();
+  useEffect(() => { if (type !== 'POP') window.scrollTo(0, 0); }, [pathname, type]);
+  return null;
 }
 
 function DemoBar() {
@@ -160,6 +173,7 @@ export function App() {
   return (
     <>
       <DemoBar />
+      <ScrollToTop />
       <div className="shell">
         {body}
       </div>

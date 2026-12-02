@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import * as data from '../api/data';
 import { useApp } from '../store/AppStore';
 import { useRemote } from '../lib/useRemote';
+import { useDraft } from '../lib/draft';
 import { Icon } from '../components/Icon';
 import { className, PageHead } from '../components/ui';
 
@@ -16,8 +17,8 @@ export function GyojeWrite() {
   const { s, toast } = useApp();
   const nav = useNavigate();
   const [date, setDate] = useState(nextSaturday());
-  const [word, setWord] = useState('');
-  const [body, setBody] = useState('');
+  const [word, setWord, clearWord] = useDraft('gyoje:word');
+  const [body, setBody, clearBody] = useDraft('gyoje:body');
   const [photos, setPhotos] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
   const [attend, setAttend] = useState<Record<string, boolean>>({});
@@ -51,8 +52,9 @@ export function GyojeWrite() {
     try {
       const picked = roster.flatMap(([, l]) => l).filter((n) => attend[n.key]);
       await data.submitGyoje({ date, word, body, attendees: picked.flatMap((n) => (n.id ? [n.id] : [])), attendeeNames: picked.map((n) => n.name), prayers, photos });
+      clearWord(); clearBody();
       toast('선생님께 승인 요청을 보냈어요');
-      nav('/board?tab=gyoje');
+      nav('/board?tab=gyoje', { replace: true });
     } catch (e) {
       toast(e instanceof Error ? e.message : '보내지 못했어요');
     } finally {

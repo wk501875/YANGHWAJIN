@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useBackClose } from '../lib/nav';
 import type { ClassGroup, Person } from '../api/types';
 import { CLASSES } from '../api/mock';
 import { Icon } from './Icon';
@@ -54,6 +55,7 @@ export function PageHead({ title, eyebrow, back, right }: { title: string; eyebr
 }
 
 export function Sheet({ open, onClose, children, label }: { open: boolean; onClose: () => void; children: ReactNode; label: string }) {
+  useBackClose(open, onClose);
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

@@ -15,5 +15,15 @@ export function useRemote<T>(load: () => Promise<T>, fallback: T, deps: unknown[
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   useEffect(() => { run(); }, [run]);
+  // Coming back to the app (or the network returning) refreshes stale data without a manual reload.
+  const last = useRef(Date.now());
+  useEffect(() => { last.current = Date.now(); }, [data]);
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === 'visible' && Date.now() - last.current > 30000) run(); };
+    const online = () => run();
+    document.addEventListener('visibilitychange', again);
+    window.addEventListener('online', online);
+    return () => { document.removeEventListener('visibilitychange', again); window.removeEventListener('online', online); };
+  }, [run]);
   return { data, reload: run, loading, error };
 }

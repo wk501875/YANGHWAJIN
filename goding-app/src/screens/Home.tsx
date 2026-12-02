@@ -22,12 +22,14 @@ export function Home() {
   const chapters = readingFor(now);
   const doneIdx = s.readDone[dateKey(now)] ?? [];
   const next = chapters.findIndex((_, i) => !doneIdx.includes(i));
-  const { data: scores } = useRemote(data.classScores, []);
+  const { data: scoresData, error: scoresErr, loading: scoresLoading, reload: reloadScores } = useRemote(data.classScores, []);
+  const scores = scoresData;
   const { data: classNow } = useRemote(() => (u.classId ? data.classToday(u.classId) : Promise.resolve({ done: 0, members: 0 })), { done: 0, members: 0 }, [u.classId, doneToday]);
   const { data: birthdays } = useRemote(data.birthdaysToday, []);
   const { data: exams } = useRemote(data.examsThisWeek, []);
   const { data: unread } = useRemote(data.unreadCount, 0);
   const { data: notices } = useRemote(() => data.live() ? data.listPosts('notice', personOf(u).userid) : Promise.resolve([]), []);
+  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
   const myClass = scores.find((c) => c.classId === u.classId);
   const ranked = kind === 'word'
     ? rank(scores, wordScore, (x) => x.participatingRead).map((x) => [x.classId, wordScore(x)] as const)
@@ -106,14 +108,16 @@ export function Home() {
 
       <section className="card stack" style={{ gap: 8 }}>
         <div className="row between" style={{ marginBottom: 4 }}>
-          <h3>11월 분반 레이스</h3>
-          <span className="tiny muted">D-3</span>
+          <h3>{now.getMonth() + 1}월 분반 레이스</h3>
+          <span className="tiny muted">{daysLeft === 0 ? '오늘 마감' : `D-${daysLeft}`}</span>
         </div>
         <div className="seg" role="group" aria-label="부문" style={{ marginBottom: 6 }}>
           <button aria-pressed={kind === 'word'} onClick={() => setKind('word')}>말씀왕</button>
           <button aria-pressed={kind === 'study'} onClick={() => setKind('study')}>열공왕</button>
         </div>
-        {ranked.length === 0 && <div className="small muted" style={{ padding: '8px 0' }}>이번 달 기록이 아직 없어요. 맥체인을 읽으면 순위가 생겨요.</div>}
+        {scoresErr && ranked.length === 0 && <div className="small" style={{ padding: '8px 0', color: 'var(--danger)' }}>순위를 불러오지 못했어요. <button className="linkbtn" onClick={reloadScores}>다시 시도</button></div>}
+        {scoresLoading && ranked.length === 0 && !scoresErr && <div className="small muted" style={{ padding: '8px 0' }}>순위를 불러오는 중…</div>}
+        {!scoresErr && !scoresLoading && ranked.length === 0 && <div className="small muted" style={{ padding: '8px 0' }}>이번 달 기록이 아직 없어요. 맥체인을 읽으면 순위가 생겨요.</div>}
         {ranked.map(([id, score], i) => (
           <div key={id} className={`rank-row ${id === u.classId ? 'mine' : ''}`}>
             <span className={`rank-no ${i === 0 ? 'first' : ''}`}>{i + 1}</span>

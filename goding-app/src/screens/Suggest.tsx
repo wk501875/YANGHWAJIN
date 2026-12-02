@@ -5,7 +5,7 @@ import { personOf, useApp } from '../store/AppStore';
 import { useRemote } from '../lib/useRemote';
 import { useDraft } from '../lib/draft';
 import { Icon } from '../components/Icon';
-import { NameTag, PageHead } from '../components/ui';
+import { ConfirmButton, NameTag, PageHead } from '../components/ui';
 
 const STATUS: Record<Suggestion['status'], [string, string]> = {
   new: ['접수됨', ''], review: ['검토 중', ''], building: ['만드는 중', 'blue'], done: ['완성', 'green'], declined: ['어려워요', 'red'],
@@ -36,7 +36,7 @@ export function Suggest() {
           {x.reason && <div className="small muted">{x.reason}</div>}
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <button className="react" aria-pressed={x.liked} onClick={() => run(data.likeSuggestion(x.id, !x.liked))}><Icon name="heart" /> 공감 {x.likes}</button>
-            {x.mine && x.status === 'new' && <button className="react" onClick={() => run(data.deleteSuggestion(x.id), '건의를 지웠어요')}>삭제</button>}
+            {x.mine && x.status === 'new' && <ConfirmButton className="react" label="삭제" confirmLabel="정말 삭제" onConfirm={() => run(data.deleteSuggestion(x.id), '건의를 지웠어요')} />}
           </div>
           {isTeacher && (
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>

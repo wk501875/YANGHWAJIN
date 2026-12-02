@@ -76,7 +76,7 @@ export function GyojeWrite() {
               {previews.map((src, k) => (
                 <div key={src} style={{ position: 'relative' }}>
                   <img src={src} alt={`선택한 사진 ${k + 1}`} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 12, display: 'block' }} />
-                  <button type="button" className="btn grey sm" style={{ position: 'absolute', top: 4, right: 4, padding: '2px 8px' }} onClick={() => setPhotos(photos.filter((_, i) => i !== k))} aria-label={`사진 ${k + 1} 빼기`}>빼기</button>
+                  <button type="button" className="btn grey sm" style={{ position: 'absolute', top: 4, right: 4 }} onClick={() => setPhotos(photos.filter((_, i) => i !== k))} aria-label={`사진 ${k + 1} 빼기`}>빼기</button>
                 </div>
               ))}
             </div>

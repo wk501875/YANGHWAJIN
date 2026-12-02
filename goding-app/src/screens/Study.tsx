@@ -6,7 +6,7 @@ import { personOf, STUDY_BLOCK_SEC, useApp, useDerived } from '../store/AppStore
 import { readingFor } from '../lib/mccheyne';
 import { fmt1, rank, studyScore } from '../lib/scoring';
 import { Icon } from '../components/Icon';
-import { className, NameTag, Sheet } from '../components/ui';
+import { className, ConfirmButton, NameTag, Sheet } from '../components/ui';
 
 const hms = (sec: number) => {
   const t = Math.floor(sec);
@@ -107,7 +107,7 @@ export function Study() {
         {s.exams.map((e) => (
           <div key={e.start + e.end} className="row between small">
             <span><span className="tag blue">등록됨</span> {e.start.slice(5).replace('-', '/')} ~ {e.end.slice(5).replace('-', '/')}</span>
-            <button className="btn grey sm" onClick={() => { removeExam(e.start, e.end); toast('시험 기간을 지웠어요'); }}>삭제</button>
+            <ConfirmButton label="삭제" confirmLabel="정말 삭제" onConfirm={() => { removeExam(e.start, e.end); toast('시험 기간을 지웠어요'); }} />
           </div>
         ))}
         <span className="tiny muted">등록하면 피드에 "이번 주 시험 보는 친구들"로 올라가요.</span>

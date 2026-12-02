@@ -117,6 +117,13 @@ function useStoreValue() {
         return { readDone: { ...p.readDone, [k]: [...done].sort() } };
       });
     },
+    unmarkRead(idx: number, day?: string) {
+      update((p) => {
+        const k = day ?? today();
+        void data.saveUnread(k, idx);
+        return { readDone: { ...p.readDone, [k]: (p.readDone[k] ?? []).filter((x) => x !== idx) } };
+      });
+    },
     share() {
       let first = false;
       update((p) => { first = !p.sharedOn[today()]; return { sharedOn: { ...p.sharedOn, [today()]: true } }; });

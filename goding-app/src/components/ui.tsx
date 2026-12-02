@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useBackClose } from '../lib/nav';
 import type { ClassGroup, Person } from '../api/types';
@@ -70,6 +70,30 @@ export function Sheet({ open, onClose, children, label }: { open: boolean; onClo
         {children}
       </div>
     </div>
+  );
+}
+
+/** A button for actions that can't be undone: the first tap asks, a second tap within 4 seconds does it. */
+export function ConfirmButton({ label, confirmLabel = '정말 할까요?', onConfirm, className = 'btn grey sm', style, ariaLabel }: {
+  label: ReactNode; confirmLabel?: string; onConfirm: () => void; className?: string; style?: CSSProperties; ariaLabel?: string;
+}) {
+  const [armed, setArmed] = useState(false);
+  const timer = useRef<number>();
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return (
+    <button
+      type="button"
+      className={className}
+      aria-label={armed ? confirmLabel : ariaLabel}
+      style={armed ? { ...style, background: 'var(--danger)', color: '#fff' } : style}
+      onClick={() => {
+        if (armed) { window.clearTimeout(timer.current); setArmed(false); onConfirm(); return; }
+        setArmed(true);
+        timer.current = window.setTimeout(() => setArmed(false), 4000);
+      }}
+    >
+      {armed ? confirmLabel : label}
+    </button>
   );
 }
 

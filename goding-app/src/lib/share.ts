@@ -35,11 +35,13 @@ export async function verseCard(text: string, ref: string, footer: string): Prom
   ctx.beginPath();
   ctx.roundRect(60, 60, W - 120, H - 120, 56);
   ctx.fill();
-  await document.fonts?.load?.('600 60px "Pretendard Variable"').catch(() => undefined);
+  // Longer passages get smaller type so they always fit the card.
+  const size = text.length <= 110 ? 60 : text.length <= 220 ? 50 : text.length <= 380 ? 42 : text.length <= 560 ? 35 : 30;
+  await document.fonts?.load?.(`600 ${size}px "Pretendard Variable"`).catch(() => undefined);
   ctx.fillStyle = '#191f28';
-  ctx.font = '600 60px "Pretendard Variable", Pretendard, sans-serif';
+  ctx.font = `600 ${size}px "Pretendard Variable", Pretendard, sans-serif`;
   const lines = wrap(ctx, text, W - 240);
-  const lh = 104;
+  const lh = Math.round(size * 1.75);
   let y = H / 2 - (lines.length * lh) / 2 + 40;
   for (const l of lines) { ctx.fillText(l, 120, y); y += lh; }
   ctx.font = '700 40px "Pretendard Variable", Pretendard, sans-serif';

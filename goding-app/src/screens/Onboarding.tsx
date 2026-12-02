@@ -67,7 +67,7 @@ export function Onboarding() {
           <li>성경 읽기, 공부 시간, 토요교제 참석 기록 (선생님이 함께 봐요)</li>
           <li>앱에 쓴 글과 댓글 (고등부 전체가 봐요)</li>
         </ul>
-        <label className="row small"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> 위 내용에 동의해요</label>
+        <label className="check small"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> 위 내용에 동의해요</label>
       </section>
 
       <button className="btn full" disabled={!classId || !agree} onClick={async () => {

@@ -110,6 +110,7 @@ export async function loadMyRecords(): Promise<MyRecords | null> {
   // Anything still waiting in the queue counts as done: show it on top of the server's copy.
   for (const op of loadQueue(me)) {
     if (op.t === 'read') { const l = (readDone[op.day] ??= []); if (!l.includes(op.idx)) l.push(op.idx); }
+    else if (op.t === 'unread') readDone[op.day] = (readDone[op.day] ?? []).filter((x) => x !== op.idx);
     else if (op.t === 'share') sharedOn[op.day] = true;
     else if (op.t === 'hl') { if (op.color) highlights[op.code] = op.color as 'yellow' | 'mint' | 'blue'; else delete highlights[op.code]; }
     else if (op.t === 'exam') examList = op.del ? examList.filter((x) => !(x.start === op.start && x.end === op.end)) : [...examList.filter((x) => !(x.start === op.start && x.end === op.end)), { start: op.start, end: op.end }];
@@ -130,6 +131,7 @@ export async function loadMyRecords(): Promise<MyRecords | null> {
 
 type Op =
   | { t: 'read'; day: string; idx: number }
+  | { t: 'unread'; day: string; idx: number }
   | { t: 'share'; day: string }
   | { t: 'hl'; code: string; color: string | null }
   | { t: 'study'; day: string; seconds: number; breaks: number; running: number | null }
@@ -148,7 +150,12 @@ function saveQueue(me: string, ops: Op[]) {
 function coalesce(q: Op[], op: Op): Op[] {
   if (op.t === 'study') return [...q.filter((x) => !(x.t === 'study' && x.day === op.day)), op];
   if (op.t === 'hl') return [...q.filter((x) => !(x.t === 'hl' && x.code === op.code)), op];
-  if (op.t === 'read' || op.t === 'share') return q.some((x) => JSON.stringify(x) === JSON.stringify(op)) ? q : [...q, op];
+  // Marking and un-marking the same chapter cancel out before anything is sent.
+  if (op.t === 'read' || op.t === 'unread') {
+    const rest = q.filter((x) => !((x.t === 'read' || x.t === 'unread') && x.day === op.day && x.idx === op.idx));
+    return [...rest, op];
+  }
+  if (op.t === 'share') return q.some((x) => JSON.stringify(x) === JSON.stringify(op)) ? q : [...q, op];
   return [...q, op];
 }
 
@@ -156,6 +163,7 @@ async function send(me: string, op: Op) {
   const d = db();
   switch (op.t) {
     case 'read': return d.from('reading_logs').upsert({ user_id: me, day: op.day, chapter_idx: op.idx }, { ignoreDuplicates: true });
+    case 'unread': return d.from('reading_logs').delete().eq('user_id', me).eq('day', op.day).eq('chapter_idx', op.idx);
     case 'share': return d.from('shares').upsert({ user_id: me, day: op.day }, { ignoreDuplicates: true });
     case 'hl': return op.color
       ? d.from('highlights').upsert({ user_id: me, verse_code: op.code, color: op.color })
@@ -211,6 +219,7 @@ async function enqueue(op: Op) {
 }
 
 export const saveRead = (day: string, idx: number) => enqueue({ t: 'read', day, idx });
+export const saveUnread = (day: string, idx: number) => enqueue({ t: 'unread', day, idx });
 export const saveShare = (day: string) => enqueue({ t: 'share', day });
 export const saveHighlight = (code: string, color: string | null) => enqueue({ t: 'hl', code, color });
 export const saveStudyDay = (day: string, seconds: number, breaks: number, runningSince: number | null) =>

@@ -7,7 +7,7 @@ import { personOf, useApp } from '../store/AppStore';
 import { useRemote } from '../lib/useRemote';
 import { useDraft } from '../lib/draft';
 import { Icon } from '../components/Icon';
-import { NameTag, Sheet, timeAgo } from '../components/ui';
+import { ConfirmButton, NameTag, Sheet, timeAgo } from '../components/ui';
 
 const TABS: Array<[BoardKind, string]> = [['notice', '공지'], ['gyoje', '교제록'], ['class', '분반 활동'], ['prayer', '기도제목']];
 
@@ -36,7 +36,7 @@ function PostCard({ post, staff, reload }: { post: BoardPost; staff: boolean; re
       <div className="row between" style={{ alignItems: 'flex-start' }}>
         <NameTag p={post.by} meta={post.gyoje ? `${post.gyoje.date.slice(5).replace('-', '/')} 토요교제` : post.prayer ? `${post.prayer.source} · ${timeAgo(post.at)}` : timeAgo(post.at)} />
         {(post.mine || staff) && <button className="circle-btn" onClick={() => setMenu(true)} aria-label="더보기"><Icon name="more" size={20} /></button>}
-        {!post.mine && !staff && <button className="btn grey sm" onClick={() => act(data.report({ postId: post.id }), '신고했어요. 선생님이 확인할게요')}>신고</button>}
+        {!post.mine && !staff && <ConfirmButton label="신고" confirmLabel="신고할까요?" onConfirm={() => act(data.report({ postId: post.id }), '신고했어요. 선생님이 확인할게요')} />}
       </div>
       {post.prayerFor && <div className="tiny muted">기도 부탁 · <b>{post.prayerFor}</b></div>}
       {post.title && post.kind !== 'gyoje' && <div className="bold" style={{ fontSize: 16 }}>{post.title}</div>}
@@ -68,8 +68,8 @@ function PostCard({ post, staff, reload }: { post: BoardPost; staff: boolean; re
               <div className="row between">
                 <span><b>{c.by.name}</b> <span className="muted tiny">· {timeAgo(c.at)}</span></span>
                 {(c.by.userid === me.userid || staff)
-                  ? <button className="btn grey sm" style={{ padding: '2px 8px' }} onClick={() => act(data.deleteComment(c.id), '댓글을 지웠어요')}>삭제</button>
-                  : <button className="btn grey sm" style={{ padding: '2px 8px' }} onClick={() => act(data.report({ commentId: c.id }), '신고했어요')}>신고</button>}
+                  ? <ConfirmButton className="linkbtn" label="삭제" confirmLabel="정말 삭제" style={{ borderRadius: 10 }} onConfirm={() => act(data.deleteComment(c.id), '댓글을 지웠어요')} />
+                  : <ConfirmButton className="linkbtn" label="신고" confirmLabel="신고할까요?" onConfirm={() => act(data.report({ commentId: c.id }), '신고했어요')} />}
               </div>
               <div>{c.text}</div>
             </div>
@@ -92,7 +92,7 @@ function PostCard({ post, staff, reload }: { post: BoardPost; staff: boolean; re
             </button>
           )}
           {staff && !post.mine && <button className="btn grey full" onClick={() => { void act(data.hidePost(post.id), '글을 숨겼어요'); setMenu(false); }}>숨기기 (교사)</button>}
-          <button className="btn full" style={{ background: 'var(--danger)' }} onClick={() => { void act(data.deletePost(post.id), '글을 지웠어요'); setMenu(false); }}>삭제</button>
+          <ConfirmButton className="btn full" style={{ background: 'var(--danger)', color: '#fff' }} label="삭제" confirmLabel="정말 삭제할까요? 한 번 더 누르세요" onConfirm={() => { void act(data.deletePost(post.id), '글을 지웠어요'); setMenu(false); }} />
           <button className="btn soft full" onClick={() => setMenu(false)}>닫기</button>
         </div>
       </Sheet>
@@ -166,7 +166,7 @@ export function Board() {
             <label htmlFor="pr">기도제목 올리기</label>
             <textarea id="pr" className="input" value={prayer} onChange={(e) => setPrayer(e.target.value)} placeholder="함께 기도해 주세요" />
           </div>
-          <label className="row small"><input type="checkbox" checked={anon} onChange={(e) => setAnon(e.target.checked)} /> 익명으로 (선생님만 볼 수 있어요)</label>
+          <label className="check small"><input type="checkbox" checked={anon} onChange={(e) => setAnon(e.target.checked)} /> 익명으로 (선생님만 볼 수 있어요)</label>
           <button className="btn" disabled={!prayer.trim()} onClick={async () => {
             try {
               if (anon) { await data.addAnon(prayer.trim()); toast('선생님께만 전달했어요'); anonList.reload(); }

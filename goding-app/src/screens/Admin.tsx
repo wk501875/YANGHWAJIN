@@ -5,7 +5,7 @@ import * as data from '../api/data';
 import { useApp } from '../store/AppStore';
 import { useRemote } from '../lib/useRemote';
 import { fmt1, rank, studyScore, wordScore } from '../lib/scoring';
-import { className, classList, NameTag, PageHead, Sheet } from '../components/ui';
+import { className, classList, ConfirmButton, NameTag, PageHead, Sheet } from '../components/ui';
 
 const ROLES: Array<[Role, string]> = [['student', '학생'], ['officer', '학생 임원'], ['teacher', '교사(관리자)'], ['admin', '최고 관리자']];
 
@@ -71,7 +71,7 @@ export function Admin() {
                 {classList().filter((c) => c.name.includes(m.sex)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               <button className="btn sm" onClick={() => run(data.approveMember(m.id, pick[m.id] ?? m.classId), `${m.name} 승인했어요`, members.reload)}>승인</button>
-              <button className="btn grey sm" onClick={() => run(data.rejectMember(m.id), '분반을 다시 고르도록 돌려보냈어요', members.reload)}>거절</button>
+              <ConfirmButton label="거절" confirmLabel="정말 거절" onConfirm={() => run(data.rejectMember(m.id), '분반을 다시 고르도록 돌려보냈어요', members.reload)} />
             </div>
           </div>
         ))}

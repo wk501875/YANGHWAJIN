@@ -3,7 +3,7 @@ import * as data from '../api/data';
 import { useApp } from '../store/AppStore';
 import { useRemote } from '../lib/useRemote';
 import { dateKey } from '../lib/mccheyne';
-import { PageHead, WEEKDAYS } from '../components/ui';
+import { ConfirmButton, PageHead, WEEKDAYS } from '../components/ui';
 
 const SRC: Record<data.CalEvent['source'], [string, string]> = { app: ['고등부', 'blue'], church: ['교회', ''], jbch: ['선교회', 'green'], exam: ['시험', 'red'] };
 
@@ -60,7 +60,7 @@ export function Calendar() {
                   {e.endDate && <div className="tiny muted">~ {Number(e.endDate.slice(5, 7))}/{Number(e.endDate.slice(8))}</div>}
                 </div>
                 <span className={`tag ${SRC[e.source][1]}`}>{SRC[e.source][0]}</span>
-                {staff && e.source === 'app' && e.id && <button className="btn grey sm" onClick={() => data.deleteEvent(e.id!).then(() => { toast('일정을 지웠어요'); list.reload(); }).catch((x) => toast(x.message))}>삭제</button>}
+                {staff && e.source === 'app' && e.id && <ConfirmButton label="삭제" confirmLabel="정말 삭제" onConfirm={() => data.deleteEvent(e.id!).then(() => { toast('일정을 지웠어요'); list.reload(); }).catch((x) => toast(x.message))} />}
               </div>
             </div>
           );

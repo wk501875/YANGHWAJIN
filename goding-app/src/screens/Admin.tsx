@@ -18,6 +18,7 @@ export function Admin() {
   const anon = useRemote(data.listAnon, []);
   const status = useRemote(data.studentStatus, []);
   const inactive = useRemote(data.inactiveThisWeek, []);
+  const unposted = useRemote(data.unpostedGyoje, []);
   const { data: roster } = useRemote(data.listRoster, []);
   const onRoster = (m: data.MemberRow) => roster.find((r) => r.name === m.name && r.sex === m.sex);
   const { data: scores } = useRemote(data.classScores, []);
@@ -90,6 +91,19 @@ export function Admin() {
         })}
       </section>
 
+      {/* 깨사모에 안 올라간 교제록 */}
+      {unposted.data.length > 0 && (
+        <section className="card stack" style={{ gap: 8 }}>
+          <div className="row between"><h3>깨사모에 안 올라간 교제록</h3><span className="small muted">{unposted.data.length}건</span></div>
+          {unposted.data.map((g) => (
+            <div key={g.id} className="row between" style={{ gap: 8 }}>
+              <span style={{ minWidth: 0 }}><b>{g.title}</b><br /><span className="tiny muted">{g.by.name} 작성 · 임원이 최근에 로그인했어야 올릴 수 있어요</span></span>
+              <button className="btn sm" onClick={() => data.retryGyoje(g.id).then((r) => { toast(r.jbchPosted ? '깨사모 게시판에 올렸어요' : `아직 못 올렸어요${r.why ? ` (${r.why})` : ''}`); unposted.reload(); }).catch((e) => toast(e.message))}>다시 올리기</button>
+            </div>
+          ))}
+        </section>
+      )}
+
       {/* 교제록 승인 */}
       <section id="gyoje" className="card stack">
         <div className="row between"><h3>교제록 승인</h3><span className="small muted">{pendingGyoje.length}건</span></div>
@@ -103,7 +117,7 @@ export function Admin() {
             <div className="small" style={{ whiteSpace: 'pre-line' }}>{g.body}</div>
             <input className="input" placeholder="수정 요청 메모 (선택)" value={note[g.id] ?? ''} onChange={(e) => setNote({ ...note, [g.id]: e.target.value })} aria-label="수정 요청 메모" />
             <div className="row" style={{ gap: 8 }}>
-              <button className="btn" style={{ flex: 1 }} onClick={() => data.approveGyoje(g.id).then((r) => { toast(r.jbchPosted ? '승인했어요 · 깨사모 게시판에도 올라갔어요' : '승인했어요 · 깨사모 게시는 임원 로그인이 필요해요'); gyoje.reload(); status.reload(); }).catch((e) => toast(e.message))}>승인</button>
+              <button className="btn" style={{ flex: 1 }} onClick={() => data.approveGyoje(g.id).then((r) => { toast(r.jbchPosted ? '승인했어요 · 깨사모 게시판에도 올라갔어요' : `승인했어요 · 깨사모에는 아직 안 올라갔어요${r.why ? ` (${r.why})` : ''}`); unposted.reload(); gyoje.reload(); status.reload(); }).catch((e) => toast(e.message))}>승인</button>
               <button className="btn grey" style={{ flex: 1 }} onClick={() => run(data.reviseGyoje(g.id, note[g.id] ?? ''), '임원에게 수정 요청을 보냈어요', gyoje.reload)}>수정 요청</button>
             </div>
           </div>

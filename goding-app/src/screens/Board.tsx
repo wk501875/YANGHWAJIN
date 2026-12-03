@@ -127,7 +127,7 @@ function PostCard({ post, staff, reload, readInfo }: { post: BoardPost; staff: b
             </button>
           )}
           {staff && !post.mine && <button className="btn grey full" onClick={() => { void act(data.hidePost(post.id), '글을 숨겼어요'); setMenu(false); }}>숨기기 (교사)</button>}
-          <ConfirmButton className="btn full" style={{ background: 'var(--danger)', color: '#fff' }} label="삭제" confirmLabel="정말 삭제할까요? 한 번 더 누르세요" onConfirm={() => { void act(data.deletePost(post.id), '글을 지웠어요'); setMenu(false); }} />
+          <ConfirmButton className="btn full" style={{ background: 'var(--danger-fill)', color: '#fff' }} label="삭제" confirmLabel="정말 삭제할까요? 한 번 더 누르세요" onConfirm={() => { void act(data.deletePost(post.id), '글을 지웠어요'); setMenu(false); }} />
           <button className="btn soft full" onClick={() => setMenu(false)}>닫기</button>
         </div>
       </Sheet>

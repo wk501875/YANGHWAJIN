@@ -10,7 +10,7 @@ function Badge({ label, sub, on }: { label: string; sub: string; on: boolean }) 
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center' }}>
       <span style={{
         width: 60, height: 60, borderRadius: 18, display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 15,
-        background: on ? 'var(--accent)' : 'var(--sunk)', color: on ? '#fff' : 'var(--faint)',
+        background: on ? 'var(--accent-fill)' : 'var(--sunk)', color: on ? '#fff' : 'var(--faint)',
       }}>
         {on ? label : <Icon name="lock" size={18} />}
       </span>

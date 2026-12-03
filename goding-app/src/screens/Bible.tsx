@@ -46,7 +46,7 @@ export function Bible() {
             const on = done.includes(i);
             return (
               <Link key={i} to={`/read/${i}${q}`} state={{ fromBible: true }} className="list-row" style={{ padding: '14px 0' }}>
-                <span style={{ width: 26, height: 26, borderRadius: 8, display: 'grid', placeItems: 'center', background: on ? 'var(--accent)' : 'var(--sunk)', color: '#fff', flex: 'none' }}>
+                <span style={{ width: 26, height: 26, borderRadius: 8, display: 'grid', placeItems: 'center', background: on ? 'var(--accent-fill)' : 'var(--sunk)', color: '#fff', flex: 'none' }}>
                   {on && <Icon name="check" size={15} stroke={3} />}
                 </span>
                 <span style={{ flex: 1, minWidth: 0 }}>

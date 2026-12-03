@@ -231,7 +231,7 @@ export function App() {
       </div>
       {s.hash && u?.approved && <TabBar />}
       {s.hash && u?.approved && <ResumeBar />}
-      {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+      {toastMsg && <div key={toastMsg} className="toast" role="status">{toastMsg}</div>}
     </>
   );
 }

@@ -54,7 +54,7 @@ export function Home() {
           <Link to="/more/calendar" className="circle-btn" aria-label="고등부 달력"><Icon name="calendar" /></Link>
           <Link to="/notifications" className="circle-btn" aria-label={unread ? `알림 ${unread}개` : '알림'} style={{ position: 'relative' }}>
             <Icon name="bell" />
-            {unread > 0 && <span className="num" style={{ position: 'absolute', top: 4, right: 4, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 8, background: 'var(--danger)', color: '#fff', fontSize: 10, fontWeight: 700, display: 'grid', placeItems: 'center' }}>{unread > 9 ? '9+' : unread}</span>}
+            {unread > 0 && <span className="num" style={{ position: 'absolute', top: 4, right: 4, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 8, background: 'var(--danger-fill)', color: '#fff', fontSize: 10, fontWeight: 700, display: 'grid', placeItems: 'center' }}>{unread > 9 ? '9+' : unread}</span>}
           </Link>
         </div>
       </div>
@@ -66,7 +66,7 @@ export function Home() {
         </div>
         <div className="row" style={{ alignItems: 'baseline', gap: 6 }}>
           <span className="big num">{doneToday}</span>
-          <span style={{ fontSize: 20, color: 'var(--faint)', fontWeight: 600 }}>/ 4장</span>
+          <span style={{ fontSize: 20, color: 'var(--muted)', fontWeight: 600 }}>/ 4장</span>
         </div>
         <div className="segbar" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }} aria-hidden="true">
           {chapters.map((c, i) => <span key={c.ref} className={doneIdx.includes(i) ? 'on' : ''} />)}

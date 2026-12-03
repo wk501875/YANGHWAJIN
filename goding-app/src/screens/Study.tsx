@@ -90,7 +90,7 @@ export function Study() {
             </div>
           </div>
         )}
-        <div className="chips" role="group" aria-label="공부 목표 시간">
+        <div className="chips" role="group" aria-label="공부 목표 시간" style={{ flexWrap: 'wrap' }}>
           {GOAL_CHOICES_SEC.map((sec) => (
             <button key={sec} className="chip" aria-pressed={goal === sec} onClick={() => pickGoal(sec)}>{goalText(sec)}</button>
           ))}
@@ -119,12 +119,12 @@ export function Study() {
           {tab === 'person'
             ? week.map(({ who, hours }, i) => (
               <div key={who.userid} className="list-row">
-                <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--faint)' }}>{i + 1}</span>
+                <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--muted)' }}>{i + 1}</span>
                 <NameTag p={who} size={32} /><span className="num" style={{ marginLeft: 'auto' }}>{hours}시간</span>
               </div>))
             : rank(scores, studyScore, (x) => x.participatingStudy).map((c, i) => (
               <div key={c.classId} className="list-row" style={{ fontWeight: c.classId === s.user!.classId ? 700 : 400 }}>
-                <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--faint)' }}>{i + 1}</span>
+                <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--muted)' }}>{i + 1}</span>
                 <span style={{ flex: 1 }}>{className(c.classId)}</span>
                 <span className="small muted num">평균 {c.avgStudyHours}h{c.avgBonusHours > 0 ? ` +${c.avgBonusHours}` : ''} · 참여 {c.participatingStudy}/{c.members}</span>
                 <span className="num" style={{ width: 54, textAlign: 'right' }}>{fmt1(studyScore(c))}</span>

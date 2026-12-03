@@ -330,12 +330,13 @@ type PostRow = {
   id: string; kind: BoardKind; title: string | null; body: string; photos: string[]; created_at: string;
   gyoje_date: string | null; gyoje_word: string | null; gyoje_attendees: string[] | null; gyoje_attendee_names: string[] | null; gyoje_prayers: Array<{ name: string; text: string }> | null;
   gyoje_status: 'pending' | 'approved' | 'revise' | null; gyoje_note: string | null; jbch_post_uid: number | null;
+  gyoje_sheet_at: string | null; gyoje_sheet_note: string | null;
   prayer_source: string | null; prayer_for: string | null; answered: boolean; hidden: boolean;
   author: ProfileRow; comments: Array<{ id: string; body: string; created_at: string; hidden: boolean; ext_name: string | null; author: ProfileRow | null }>;
   reactions: Array<{ user_id: string }>;
 };
 
-export interface BoardPost extends Post { mine: boolean; reacted: boolean; photoUrls: string[]; note?: string; jbchPosted?: boolean; prayerFor?: string }
+export interface BoardPost extends Post { mine: boolean; reacted: boolean; photoUrls: string[]; note?: string; jbchPosted?: boolean; prayerFor?: string; sheetMarked?: boolean; sheetNote?: string }
 
 async function signed(paths: string[]): Promise<string[]> {
   if (!paths.length) return [];
@@ -358,6 +359,7 @@ export async function listPosts(kind: BoardKind, meId: string): Promise<BoardPos
     prayerFor: r.prayer_for ?? undefined,
     mine: r.author?.id === meId, reacted: r.reactions.some((x) => x.user_id === meId),
     note: r.gyoje_note ?? undefined, jbchPosted: r.jbch_post_uid !== null,
+    sheetMarked: r.gyoje_sheet_at !== null, sheetNote: r.gyoje_sheet_note ?? undefined,
   })));
 }
 
@@ -450,7 +452,14 @@ export async function pendingGyoje(): Promise<BoardPost[]> {
   const me = await uid();
   return (await listPosts('gyoje', me)).filter((p) => p.gyoje?.status !== 'approved');
 }
-export async function approveGyoje(postId: string): Promise<{ jbchPosted: boolean; why?: string }> {
+/** 출석부 반영 결과 (skipped = 아직 시트 연동 전). */
+export interface SheetMark { ok: boolean; skipped?: boolean; marked?: number; added?: number; unmatched?: string[]; why?: string }
+export function sheetMessage(m?: SheetMark): string {
+  if (!m || m.skipped) return '';
+  if (!m.ok) return `출석부 반영 못 함 (${m.why ?? '오류'})`;
+  return `출석부 ${m.marked}명 표시${m.unmatched?.length ? ` · 못 찾은 이름 ${m.unmatched.join(', ')}` : ''}`;
+}
+export async function approveGyoje(postId: string): Promise<{ jbchPosted: boolean; why?: string; sheet?: SheetMark }> {
   if (!supabase) { const g = M.gyoje.find((x) => x.id === postId); if (g?.gyoje) { g.gyoje.status = 'approved'; M.posts.unshift(g); for (const p of mock.PENDING_PRAYERS) M.posts.unshift({ id: nid(), kind: 'prayer', by: p.who, at: g.at, body: p.text, likes: 0, comments: [], prayer: { source: `${g.gyoje.date.slice(5).replace('-', '/')} 토요교제`, count: 0, answered: false } }); } return { jbchPosted: false }; }
   return callFunction('gyoje-approve', { postId });
 }
@@ -463,6 +472,25 @@ export async function unpostedGyoje(): Promise<BoardPost[]> {
 export async function retryGyoje(postId: string): Promise<{ jbchPosted: boolean; why?: string }> {
   if (!supabase) return { jbchPosted: true };
   return callFunction('gyoje-approve', { postId, retry: true });
+}
+/** Approved 교제록 whose attendees haven't reached the attendance sheet (or partly: unmatched names). */
+export async function unsheetedGyoje(): Promise<BoardPost[]> {
+  if (!supabase) return [];
+  const me = await uid();
+  return (await listPosts('gyoje', me)).filter((p) => p.gyoje?.status === 'approved' && (!p.sheetMarked || !!p.sheetNote));
+}
+export async function pushGyojeSheet(postId: string): Promise<SheetMark> {
+  if (!supabase) return { ok: true, marked: 0 };
+  return (await callFunction<{ sheet: SheetMark }>('attendance', { action: 'push', postId })).sheet;
+}
+export type SheetMonths = Record<string, Array<{ name: string; cls: string; sat: Record<string, boolean>; sun: Record<string, boolean> }>>;
+/** 출석부(구글 시트)의 이번 달·지난달 고등 출석. 연동 전이면 configured=false. */
+export async function sheetAttendance(): Promise<{ configured: boolean; months: SheetMonths; why?: string }> {
+  if (!supabase) return { configured: false, months: {} };
+  const d = new Date(Date.now() + 9 * 3600e3); const ym = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`;
+  const y = d.getUTCFullYear(), m = d.getUTCMonth() + 1;
+  const months = [m === 1 ? ym(y - 1, 12) : ym(y, m - 1), ym(y, m)];
+  return callFunction('attendance', { action: 'read', months });
 }
 export async function reviseGyoje(postId: string, note: string) {
   if (!supabase) { const g = M.gyoje.find((x) => x.id === postId); if (g?.gyoje) g.gyoje.status = 'revise'; void note; return; }
@@ -580,13 +608,32 @@ export async function recentAwards(): Promise<Array<{ category: 'word' | 'study'
 
 // ---------------------------------------------------------------- student status (staff)
 
-export interface StudentStatus { who: Person; joined: boolean; chapters: number; hours: number; saturdays: number; saturdayTotal: number; missedTwo: boolean }
+export interface StudentStatus { who: Person; joined: boolean; chapters: number; hours: number; saturdays: number; saturdayTotal: number; sundays?: number; sundayTotal?: number; missedTwo: boolean }
+export interface StatusResult { rows: StudentStatus[]; source: 'sheet' | 'app'; sheetConfigured: boolean; sheetWhy?: string }
 
-export async function studentStatus(): Promise<StudentStatus[]> {
+/** 출석부 기준 출석: 이번 달 토/일 참석 수와, 최근 토요일 2번 또는 주일 2번 연속 불참. */
+export function sheetCounts(months: SheetMonths, name: string, cls: string | undefined, thisMonth: string) {
+  const all = Object.values(months).flat();
+  const hits = all.filter((x) => x.name === name);
+  const mine = hits.some((x) => x.cls === cls) ? hits.filter((x) => x.cls === cls) : hits;
+  if (!mine.length) return null;
+  const merge = (k: 'sat' | 'sun') => Object.assign({}, ...mine.map((x) => x[k])) as Record<string, boolean>;
+  const sat = merge('sat'), sun = merge('sun');
+  const inMonth = (o: Record<string, boolean>) => Object.entries(o).filter(([d]) => d.startsWith(thisMonth));
+  const lastTwoMissed = (o: Record<string, boolean>) => { const v = Object.keys(o).sort().slice(-2).map((d) => o[d]); return v.length === 2 && !v[0] && !v[1]; };
+  return {
+    saturdays: inMonth(sat).filter(([, v]) => v).length, saturdayTotal: inMonth(sat).length,
+    sundays: inMonth(sun).filter(([, v]) => v).length, sundayTotal: inMonth(sun).length,
+    missedTwo: lastTwoMissed(sat) || lastTwoMissed(sun),
+  };
+}
+
+export async function studentStatus(): Promise<StatusResult> {
   if (!supabase) {
     const twoMissed = (a: number[]) => a.some((v, i) => i > 0 && v === 0 && a[i - 1] === 0);
-    return mock.STUDENTS.map((r) => ({ who: r.who, joined: true, chapters: r.chapters, hours: r.hours, saturdays: r.saturday.filter(Boolean).length, saturdayTotal: 4, missedTwo: twoMissed(r.saturday) || twoMissed(r.sunday) }));
+    return { source: 'app', sheetConfigured: false, rows: mock.STUDENTS.map((r) => ({ who: r.who, joined: true, chapters: r.chapters, hours: r.hours, saturdays: r.saturday.filter(Boolean).length, saturdayTotal: 4, missedTwo: twoMissed(r.saturday) || twoMissed(r.sunday) })) };
   }
+  const sheetP = sheetAttendance().catch((e) => ({ configured: true, months: {} as SheetMonths, why: e instanceof Error ? e.message : String(e) }));
   const d = new Date();
   const start = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
   const [roster, people, reads, study, gyoje] = await Promise.all([
@@ -596,6 +643,9 @@ export async function studentStatus(): Promise<StudentStatus[]> {
     db().from('study_days').select('user_id, seconds').gte('day', start),
     db().from('posts').select('gyoje_date, gyoje_attendees, gyoje_attendee_names').eq('kind', 'gyoje').eq('gyoje_status', 'approved').order('gyoje_date', { ascending: false }).limit(12),
   ]);
+  const sheet = await sheetP;
+  const thisMonth = start.slice(0, 7);
+  const useSheet = sheet.configured && !!sheet.months[thisMonth]?.length;
   const sats = (gyoje.data ?? []) as Array<{ gyoje_date: string; gyoje_attendees: string[] | null; gyoje_attendee_names: string[] | null }>;
   const monthSats = sats.filter((g) => g.gyoje_date >= start);
   const profiles = (people.data ?? []) as unknown as ProfileRow[];
@@ -605,9 +655,12 @@ export async function studentStatus(): Promise<StudentStatus[]> {
   ];
   for (const p of profiles) if (!rows.some((r) => r.profile?.id === p.id)) rows.push({ name: p.name, classId: p.class_id ?? '', profile: p });
   const was = (g: (typeof sats)[number], r: (typeof rows)[number]) => (g.gyoje_attendee_names ?? []).includes(r.name) || (!!r.profile && (g.gyoje_attendees ?? []).includes(r.profile.id));
-  return rows.map((r) => {
+  const clsRows = useSheet ? ((await db().from('classes').select('id, name')).data ?? []) as Array<{ id: string; name: string }> : [];
+  const clsName = (id: string) => clsRows.find((c) => c.id === id)?.name;
+  const out = rows.map((r) => {
     const attended = sats.map((g) => was(g, r));
     const id = r.profile?.id;
+    const fromSheet = useSheet ? sheetCounts(sheet.months, r.name, clsName(r.classId), thisMonth) : null;
     return {
       who: r.profile ? person(r.profile) : { userid: `roster:${r.classId}:${r.name}`, name: r.name, classId: r.classId },
       joined: !!r.profile,
@@ -615,9 +668,11 @@ export async function studentStatus(): Promise<StudentStatus[]> {
       hours: id ? Math.round((study.data ?? []).filter((x) => x.user_id === id).reduce((n, x) => n + x.seconds, 0) / 360) / 10 : 0,
       saturdays: monthSats.filter((g) => was(g, r)).length,
       saturdayTotal: monthSats.length,
-      missedTwo: attended.length >= 2 && !attended[0] && !attended[1], // 최근 토요교제 2번 연속 불참 (주일 출석은 시트 연동 후)
+      missedTwo: attended.length >= 2 && !attended[0] && !attended[1], // 최근 토요교제 2번 연속 불참 (앱 교제록 기준)
+      ...(useSheet ? (fromSheet ?? { saturdays: 0, saturdayTotal: 0, sundays: 0, sundayTotal: 0, missedTwo: false }) : {}),
     };
   }).sort((a, b) => a.who.classId.localeCompare(b.who.classId) || a.who.name.localeCompare(b.who.name));
+  return { rows: out, source: useSheet ? 'sheet' : 'app', sheetConfigured: sheet.configured, sheetWhy: sheet.why };
 }
 
 export async function deleteSuggestion(id: string) {

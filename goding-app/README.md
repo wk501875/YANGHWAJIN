@@ -40,6 +40,8 @@ npm run build      # dist/ 에 정적 파일 생성
 | `migrations/0013_study_rank_staff_only.sql` | 개인 공부 순위는 선생님·관리자만. 학생은 자기 기록과 "지금 공부 중"(오늘 타이머 켜진 행)만 읽음. 분반 점수 집계는 소유자 권한으로 계산 |
 | `migrations/0014_gyoje_teachers.sql` | 교제록 작성 권한을 임원 + 선생님(교사·주임)으로 확대 |
 | `migrations/0015_notice_teachers_only.sql` | 공지 작성은 선생님(교사·주임)만 |
+| `migrations/0016_attendance_sheet.sql` | 교제록의 출석부 반영 기록 (`gyoje_sheet_at`, `gyoje_sheet_note`) |
+| `functions/attendance` + `_shared/sheet.ts` | 구글 출석부 연동: 학생 현황 읽기, 승인된 교제록 참석자 표시 (설정: `apps-script/README.md`) |
 | `functions/login` | 깨사모 로그인 → 회원정보 → 앱 계정·세션. 비밀번호는 저장하지 않고, 교제록 게시용 hash만 서버에 보관 |
 | `functions/jbch` | 토큰 없이 쓰는 읽기 전용 API 프록시 (토브성경, 교회 일정, 주암송, 집회 일정 등) |
 | `functions/gyoje-approve` | 교사 승인 → 기도제목 생성 → 깨사모 중고등부 게시판에 임원 이름으로 게시 |

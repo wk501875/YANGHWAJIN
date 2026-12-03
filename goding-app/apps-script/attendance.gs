@@ -1,0 +1,187 @@
+/**
+ * 고등부 앱 ↔ 중고등부 출석부(구글 시트) 연동.
+ *
+ * 출석부 파일의 [확장 프로그램 → Apps Script]에 이 파일 내용을 그대로 붙여 넣고
+ * 웹 앱으로 배포합니다 (실행: 나, 액세스: 모든 사용자). 자세한 순서는 apps-script/README.md.
+ *
+ * 앱 서버(Supabase Edge Function `attendance`)만 호출합니다. 요청 본문의 secret이
+ * 스크립트 속성 APP_SECRET과 같아야 하고, 시트는 공개하지 않아도 됩니다.
+ *
+ *  - read : { action: 'read', months: ['2026-11', '2026-12'] }
+ *           → 고등 학생별 토요교제/주일 출석 (날짜별 참석 여부)
+ *  - mark : { action: 'mark', date: '2026-12-05', kind: 'sat', names: ['홍길동'], classes: { '홍길동': '고등형제 1학년' } }
+ *           → 그 날짜 토요교제 칸에 참석 표시. 지우지는 않습니다 (손으로 쓴 칸, 다른 교제록 표시 유지).
+ *
+ * 시트 모양 (월마다 탭 하나, A1에 "2026 12월 중고등부 출석현황"):
+ *   분반 | 이름 | 구역 | 12.5(토) | 12.6(일) | ... | 소계
+ *   분반 칸은 첫 학생 행에만 "고등형제 1학년\n홍길동T"처럼 있고, 중등 → 고등 순서, 중간에 소계/총계 행.
+ */
+
+/* ------------------------------------------------------------------ 순수 함수 (테스트 대상) */
+
+var ABSENT = ['x', 'X', '불참', '결석', '0', '-', '×'];
+
+/** 탭 제목(A1)이 "2026 12월 …" 꼴이면 { year, month } */
+function parseTitle(a1) {
+  var m = String(a1 || '').match(/(\d{4})\s*년?\s*(\d{1,2})\s*월/);
+  return m ? { year: Number(m[1]), month: Number(m[2]) } : null;
+}
+
+/** 표 구조 찾기: 머리행, 이름/분반/소계 열, 날짜 열, 학생 행 (중등·고등 구분). */
+function findLayout(values) {
+  var headerRow = -1, nameCol = -1, classCol = 0, subtotalCol = -1;
+  for (var r = 0; r < values.length && headerRow < 0; r++) {
+    for (var c = 0; c < values[r].length; c++) if (String(values[r][c]).trim() === '이름') { headerRow = r; nameCol = c; break; }
+  }
+  if (headerRow < 0) throw new Error('출석부에서 "이름" 머리칸을 찾지 못했어요');
+  var header = values[headerRow];
+  for (var c2 = 0; c2 < header.length; c2++) {
+    var h = String(header[c2]).trim();
+    if (h === '분반') classCol = c2;
+    if (h === '소계' && subtotalCol < 0) subtotalCol = c2;
+  }
+  var dates = [];
+  for (var c3 = 0; c3 < header.length; c3++) {
+    var dm = String(header[c3]).trim().match(/^(\d{1,2})\s*\.\s*(\d{1,2})\s*\((토|일)\)$/);
+    if (dm) dates.push({ col: c3, month: Number(dm[1]), day: Number(dm[2]), kind: dm[3] === '토' ? 'sat' : 'sun' });
+  }
+  var students = [], cls = '', section = '';
+  for (var r2 = headerRow + 1; r2 < values.length; r2++) {
+    var row = values[r2];
+    var first = String(row[classCol] || '').trim();
+    var name = String(row[nameCol] || '').trim();
+    if (first === '총계') break; // 아래는 요약표
+    if (first === '소계') continue;
+    if (first) {
+      cls = first.split('\n')[0].trim();
+      section = cls.indexOf('고등') === 0 ? '고등' : cls.indexOf('중등') === 0 ? '중등' : section;
+    }
+    if (!name || name === '이름') continue;
+    students.push({ row: r2, name: name, cls: cls, section: section });
+  }
+  return { headerRow: headerRow, nameCol: nameCol, classCol: classCol, subtotalCol: subtotalCol, dates: dates, students: students };
+}
+
+function isPresent(v) {
+  var s = String(v === null || v === undefined ? '' : v).trim();
+  return s !== '' && ABSENT.indexOf(s) < 0 && s !== 'false' && s !== 'FALSE';
+}
+
+/** 참석 표시 값: 이미 쓰인 값 → 소계 수식 → 기본 "O". 소계가 SUM이면 1, COUNTIF(…,"○")면 그 글자. */
+function chooseMark(values, layout, subtotalFormula) {
+  for (var i = 0; i < layout.students.length; i++) {
+    for (var j = 0; j < layout.dates.length; j++) {
+      var v = values[layout.students[i].row][layout.dates[j].col];
+      if (isPresent(v)) return v;
+    }
+  }
+  var f = String(subtotalFormula || '').toUpperCase();
+  var ci = String(subtotalFormula || '').match(/COUNTIFS?\s*\([^,]+,\s*"([^"]+)"/i);
+  if (ci) return ci[1];
+  if (/^=\s*SUM\s*\(/.test(f)) return 1;
+  return 'O';
+}
+
+function iso(year, month, day) {
+  return year + '-' + (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day;
+}
+
+/** 고등 학생별 출석: [{ name, cls, sat: {date: bool}, sun: {date: bool} }] (오늘 이후 날짜는 빼요) */
+function readHigh(values, layout, year, todayIso) {
+  return layout.students.filter(function (s) { return s.section === '고등'; }).map(function (s) {
+    var out = { name: s.name, cls: s.cls, sat: {}, sun: {} };
+    layout.dates.forEach(function (d) {
+      var key = iso(year, d.month, d.day);
+      if (todayIso && key > todayIso) return;
+      out[d.kind][key] = isPresent(values[s.row][d.col]);
+    });
+    return out;
+  });
+}
+
+/** 표시할 칸 계산. 이름은 고등 안에서만 찾고, 같은 이름이 둘이면 분반으로 고릅니다. */
+function planMarks(layout, year, dateIso, kind, names, classes) {
+  var parts = dateIso.split('-').map(Number);
+  if (parts[0] !== year) throw new Error(dateIso + ' 은(는) 이 탭(' + year + '년)의 날짜가 아니에요');
+  var col = -1;
+  layout.dates.forEach(function (d) { if (d.month === parts[1] && d.day === parts[2] && d.kind === kind) col = d.col; });
+  if (col < 0) throw new Error('출석부에 ' + parts[1] + '.' + parts[2] + '(' + (kind === 'sat' ? '토' : '일') + ') 칸이 없어요');
+  var high = layout.students.filter(function (s) { return s.section === '고등'; });
+  var cells = [], matched = [], unmatched = [];
+  (names || []).forEach(function (n) {
+    var name = String(n).trim(); if (!name) return;
+    var hits = high.filter(function (s) { return s.name === name; });
+    if (hits.length > 1 && classes && classes[name]) hits = hits.filter(function (s) { return s.cls === classes[name]; });
+    if (hits.length === 1) { cells.push({ row: hits[0].row, col: col }); matched.push(name); } else unmatched.push(name);
+  });
+  return { col: col, cells: cells, matched: matched, unmatched: unmatched };
+}
+
+/* ------------------------------------------------------------------ 시트 연결 */
+
+function tabFor(year, month) {
+  var tabs = SpreadsheetApp.getActiveSpreadsheet().getSheets();
+  for (var i = 0; i < tabs.length; i++) {
+    var t = parseTitle(tabs[i].getRange(1, 1).getDisplayValue()) || parseTitle(tabs[i].getName());
+    if (t && t.year === year && t.month === month) return tabs[i];
+  }
+  return null;
+}
+
+function reply(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    var body = JSON.parse(e.postData.contents);
+    var secret = PropertiesService.getScriptProperties().getProperty('APP_SECRET');
+    if (!secret || body.secret !== secret) return reply({ ok: false, error: '인증 실패' });
+    var today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+
+    if (body.action === 'read') {
+      var months = {};
+      (body.months || []).forEach(function (ym) {
+        var p = ym.split('-').map(Number); var tab = tabFor(p[0], p[1]);
+        if (!tab) return;
+        var values = tab.getDataRange().getValues();
+        months[ym] = readHigh(values, findLayout(values), p[0], today);
+      });
+      return reply({ ok: true, months: months });
+    }
+
+    if (body.action === 'mark') {
+      var lock = LockService.getScriptLock(); lock.waitLock(20000);
+      try {
+        var d = String(body.date).split('-').map(Number);
+        var sheet = tabFor(d[0], d[1]);
+        if (!sheet) return reply({ ok: false, error: d[1] + '월 출석부 탭이 없어요 (A1에 "' + d[0] + ' ' + d[1] + '월"이 있어야 해요)' });
+        var values = sheet.getDataRange().getValues();
+        var layout = findLayout(values);
+        var plan = planMarks(layout, d[0], body.date, body.kind || 'sat', body.names, body.classes);
+        var firstHigh = layout.students.filter(function (s) { return s.section === '고등'; })[0];
+        var formula = firstHigh && layout.subtotalCol >= 0 ? sheet.getRange(firstHigh.row + 1, layout.subtotalCol + 1).getFormula() : '';
+        var mark = chooseMark(values, layout, formula);
+        var added = 0;
+        plan.cells.forEach(function (c) {
+          if (isPresent(values[c.row][c.col])) return; // 이미 표시됨
+          sheet.getRange(c.row + 1, c.col + 1).setValue(mark); added++;
+        });
+        return reply({ ok: true, tab: sheet.getName(), marked: plan.matched.length, added: added, unmatched: plan.unmatched });
+      } finally { lock.releaseLock(); }
+    }
+    return reply({ ok: false, error: '알 수 없는 요청' });
+  } catch (err) {
+    return reply({ ok: false, error: String(err && err.message || err) });
+  }
+}
+
+/** 배포 전 스크립트 편집기에서 한 번 실행해 권한을 허용하고 구조를 확인하는 용도. */
+function checkLayout() {
+  var now = new Date();
+  var tab = tabFor(now.getFullYear(), now.getMonth() + 1) || SpreadsheetApp.getActiveSheet();
+  var layout = findLayout(tab.getDataRange().getValues());
+  Logger.log('탭: ' + tab.getName() + ' / 날짜 칸 ' + layout.dates.length + '개 / 고등 학생 ' + layout.students.filter(function (s) { return s.section === '고등'; }).length + '명');
+}
+
+if (typeof module !== 'undefined') module.exports = { parseTitle: parseTitle, findLayout: findLayout, isPresent: isPresent, chooseMark: chooseMark, readHigh: readHigh, planMarks: planMarks };

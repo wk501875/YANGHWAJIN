@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as data from '../api/data';
 import { useRemote } from '../lib/useRemote';
-import { personOf, STUDY_BLOCK_SEC, useApp, useDerived } from '../store/AppStore';
+import { personOf, STUDY_BLOCK_SEC, STUDY_BREAK_SEC, useApp, useDerived } from '../store/AppStore';
 import { readingFor } from '../lib/mccheyne';
 import { fmt1, GOAL_BONUS_HOURS, GOAL_CHOICES_SEC, rank, STUDY_DAY_MIN_SEC, studyScore } from '../lib/scoring';
 import { Icon } from '../components/Icon';
@@ -56,16 +56,17 @@ export function Study() {
 
   return (
     <main className="page">
-      <div className="topbar"><span className="title">공부</span><span className="small muted">60분마다 쉬는 시간</span></div>
+      <div className="topbar"><span className="title">공부</span><span className="small muted">1시간마다 쉬는 시간 권장</span></div>
 
       <section className="card stack" style={{ gap: 14 }}>
         <span className="label">{running ? '공부 중' : '오늘 공부한 시간'}</span>
-        {s.study.breakDue && <button className="btn soft" onClick={() => setBreakOpen(true)}>1시간 공부 완료 · 쉬는 시간 열기</button>}
-        {s.study.resumePending && !s.study.breakDue && <button className="btn soft" onClick={() => startStudy()}>쉬는 시간 끝 · 다음 1시간 시작</button>}
+        {s.study.breakDue && <button className="btn soft" onClick={() => setBreakOpen(true)}>3시간 연속 공부 완료 · 쉬는 시간 열기</button>}
+        {!s.study.breakDue && blockSec >= STUDY_BREAK_SEC && <button className="btn soft" onClick={() => { pauseStudy(); setBreakOpen(true); }}>1시간 넘게 공부했어요 · 쉬는 시간에 성경 읽기</button>}
+        {s.study.resumePending && !s.study.breakDue && <button className="btn soft" onClick={() => startStudy()}>쉬는 시간 끝 · 공부 이어 하기</button>}
         <span className="num" style={{ fontSize: 48, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1 }}>{hms(studySec)}</span>
         <div className="stack" style={{ gap: 6 }}>
           <div className="bar"><i style={{ width: `${(Math.min(blockSec, STUDY_BLOCK_SEC) / STUDY_BLOCK_SEC) * 100}%` }} /></div>
-          <div className="row between tiny muted"><span>이번 1시간 {Math.floor(blockSec / 60)}분</span><span>{s.study.breakDue ? '성경을 읽고 다음 1시간을 시작해요' : '화면이 꺼져도 1시간까지는 세요'}</span></div>
+          <div className="row between tiny muted"><span>이어서 {Math.floor(blockSec / 60)}분</span><span>{s.study.breakDue ? '성경을 읽고 이어서 시작해요' : '화면이 꺼져도 3시간까지는 세요'}</span></div>
         </div>
         <div className="row" style={{ gap: 8 }}>
           <button className="btn" style={{ flex: 1 }} disabled={!!s.study.breakDue} onClick={() => (running ? pauseStudy() : startStudy())}>
@@ -150,14 +151,14 @@ export function Study() {
       </section>
 
       <Sheet open={breakOpen} onClose={() => setBreakOpen(false)} label="쉬는 시간">
-        <h2 className="title">1시간 공부 완료! 쉬는 시간이에요</h2>
+        <h2 className="title">쉬는 시간이에요</h2>
         <div style={{ background: 'var(--sunk)', borderRadius: 16, padding: 18, fontSize: 16 }}>
           오늘 맥체인 {verse.ref}을 펼쳐 볼까요?
         </div>
         <button className="btn full" onClick={() => { takeBreakBible(); setBreakOpen(false); nav('/bible'); }}>
           <Icon name="book" /> 성경 열기
         </button>
-        <p className="tiny muted" style={{ margin: 0 }}>성경을 읽고 나면 화면 아래 "공부 이어 하기"를 눌러 다음 1시간을 시작하세요.</p>
+        <p className="tiny muted" style={{ margin: 0 }}>성경을 읽고 나면 화면 아래 "공부 이어 하기"를 눌러 이어서 시작하세요.</p>
       </Sheet>
     </main>
   );

@@ -242,7 +242,7 @@ export async function classScores(): Promise<ClassScore[]> {
 export async function classToday(classId: string): Promise<{ done: number; members: number }> {
   if (!supabase) { const m = mock.CLASSES.find((c) => c.id === classId)?.members ?? 0; return { done: Math.min(m, 5), members: m }; }
   const rows = check(await db().from('today_reading').select('user_id, chapters').eq('class_id', classId), '오늘 읽기') as Array<{ chapters: number }>;
-  return { done: rows.filter((r) => r.chapters >= 4).length, members: rows.length };
+  return { done: rows.filter((r) => r.chapters >= 1).length, members: rows.length };
 }
 
 export async function studyingNow(): Promise<Array<{ who: Person; minutes: number }>> {

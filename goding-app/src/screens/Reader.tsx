@@ -99,45 +99,41 @@ export function Reader() {
   }
 
   return (
-    <main className="page" style={{ paddingBottom: 140 }}>
-      <div className="topbar" style={{ alignItems: 'center' }}>
+    <main className="page reader">
+      <div className="topbar items-center">
         <button className="circle-btn" onClick={guard(leave)} aria-label="읽기 목록으로"><Icon name="back" /></button>
-        <div style={{ textAlign: 'center' }}>
+        <div className="center">
           <div className="eyebrow">{isToday ? '오늘' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`} 맥체인 {i + 1} / 4</div>
-          <div className="title" style={{ fontSize: 18 }}>{c.ref}</div>
+          <div className="title fs18">{c.ref}</div>
         </div>
-        <div className="row" style={{ gap: 2 }} role="group" aria-label="글자 크기">
-          <button className="circle-btn" style={{ width: 44, fontSize: 13, fontWeight: 700 }} onClick={() => setReaderSize(s.readerSize - 1.5)} aria-label="글자 작게" disabled={s.readerSize <= 15}>가-</button>
-          <button className="circle-btn" style={{ width: 44, fontSize: 16, fontWeight: 700 }} onClick={() => setReaderSize(s.readerSize + 1.5)} aria-label="글자 크게" disabled={s.readerSize >= 24}>가+</button>
+        <div className="row g2" role="group" aria-label="글자 크기">
+          <button className="circle-btn fs13 bold" onClick={() => setReaderSize(s.readerSize - 1.5)} aria-label="글자 작게" disabled={s.readerSize <= 15}>가-</button>
+          <button className="circle-btn fs16 bold" onClick={() => setReaderSize(s.readerSize + 1.5)} aria-label="글자 크게" disabled={s.readerSize >= 24}>가+</button>
         </div>
       </div>
 
-      {jbch.isMock && <div className="tag" style={{ alignSelf: 'center' }}>개발 모드 · 예시 본문(시편 145편)</div>}
+      {jbch.isMock && <div className="tag self-center">개발 모드 · 예시 본문(시편 145편)</div>}
 
-      <article className="card" style={{ fontSize: s.readerSize, lineHeight: 1.7, letterSpacing: '-0.02em', color: 'var(--ink)', display: 'flex', flexDirection: 'column', gap: 2, padding: '14px 16px' }}>
+      <article className="card verses" style={{ fontSize: s.readerSize }}>
         {err && <p className="muted small">{err}</p>}
         {!verses && !err && <p className="muted small">본문을 불러오는 중…</p>}
         {verses?.length === 0 && <p className="muted small">본문이 없어요.</p>}
-        {verses && verses.length > 0 && sel.length === 0 && <p className="tiny muted" style={{ margin: '0 0 6px 32px' }}>절을 눌러 고르면 형광펜, 복사, 공유를 할 수 있어요. 여러 절도 고를 수 있어요.</p>}
+        {verses && verses.length > 0 && sel.length === 0 && <p className="tiny muted verse-hint">절을 눌러 고르면 형광펜, 복사, 공유를 할 수 있어요. 여러 절도 고를 수 있어요.</p>}
         {verses?.map((v, k) => {
           const h = s.highlights[v.code];
           const newChapter = k > 0 && verses[k - 1].chapter !== v.chapter;
           const on = picked.includes(v.code);
           return (
-            <div key={v.code} style={{ display: 'contents' }}>
-              {newChapter && <div className="tiny muted bold" style={{ padding: '14px 0 4px 32px' }}>{v.chapter}{c.book === 19 ? '편' : '장'}</div>}
+            <div className="contents" key={v.code}>
+              {newChapter && <div className="tiny muted bold verse-chapter">{v.chapter}{c.book === 19 ? '편' : '장'}</div>}
               <button
                 type="button"
                 onClick={() => toggle(v)}
                 aria-pressed={on}
-                style={{
-                  display: 'grid', gridTemplateColumns: '28px 1fr', gap: 8, width: '100%', textAlign: 'left',
-                  border: 0, borderRadius: 10, padding: '8px 8px 8px 4px', margin: '0 -4px', cursor: 'pointer', font: 'inherit', color: 'inherit',
-                  background: on ? 'var(--accent-soft)' : h ? HL[h] : 'transparent',
-                  boxShadow: on ? 'inset 0 0 0 1.5px var(--accent)' : undefined,
-                }}
+                className="verse"
+                style={!on && h ? { background: HL[h] } : undefined}
               >
-                <span style={{ fontSize: 13, color: on ? 'var(--accent)' : 'var(--muted)', fontWeight: 600, textAlign: 'right', paddingTop: 4 }} className="num">{v.paragraph}</span>
+                <span className="num verse-no">{v.paragraph}</span>
                 <span>{v.sentence}</span>
               </button>
             </div>
@@ -146,21 +142,21 @@ export function Reader() {
       </article>
 
       {sel.length > 0 && (
-        <section className="card stack" style={{ position: 'fixed', left: 16, right: 16, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 96px)', zIndex: 30, maxWidth: 448, margin: '0 auto' }}>
+        <section className="card stack float-card">
           <div className="row between">
-            <span className="small bold">{ref} <span className="muted" style={{ fontWeight: 500 }}>· {sel.length}절 선택</span></span>
-            <button className="circle-btn" style={{ background: 'var(--sunk)' }} onClick={clear} aria-label="선택 해제"><Icon name="close" size={18} /></button>
+            <span className="small bold">{ref} <span className="muted medium">· {sel.length}절 선택</span></span>
+            <button className="circle-btn bg-sunk" onClick={clear} aria-label="선택 해제"><Icon name="close" size={18} /></button>
           </div>
-          <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <div className="row g10 wrap">
             {(Object.keys(HL) as Array<keyof typeof HL>).map((k) => (
               <button key={k} aria-label={`형광펜 ${HL_NAME[k]}`} onClick={() => { sel.forEach((v) => highlight(v.code, k)); clear(); toast('하이라이트에 저장했어요'); }}
-                style={{ width: 44, height: 44, borderRadius: '50%', border: sameColor === k ? '3px solid var(--ink)' : '2px solid var(--line)', background: HL[k] }} />
+                className={`swatch ${sameColor === k ? 'on' : ''}`} style={{ background: HL[k] }} />
             ))}
             {anyHighlighted && <button className="btn soft sm" onClick={() => { sel.forEach((v) => highlight(v.code, null)); clear(); }}>지우기</button>}
           </div>
-          <div className="row" style={{ gap: 8 }}>
-            <button className="btn soft" style={{ flex: 1 }} onClick={onCopy}><Icon name="copy" /> 복사</button>
-            <button className="btn" style={{ flex: 1, background: '#fee500', color: '#191600' }} onClick={onShare}><Icon name="share" /> 카톡 공유</button>
+          <div className="row g8">
+            <button className="btn soft f1" onClick={onCopy}><Icon name="copy" /> 복사</button>
+            <button className="btn kakao f1" onClick={onShare}><Icon name="share" /> 카톡 공유</button>
           </div>
         </section>
       )}
@@ -169,8 +165,8 @@ export function Reader() {
         <div className="in">
           <button className="btn grey" onClick={guard(leave)} aria-label="목록"><Icon name="more" /></button>
           {done
-            ? <button className="btn grey" style={{ flex: 1 }} onClick={guard(() => { unmarkRead(i, day); toast('읽음 표시를 취소했어요'); })}><Icon name="check" /> 읽음 · 눌러서 취소</button>
-            : <button className="btn" style={{ flex: 1 }} onClick={guard(finish)}><Icon name="check" /> 다 읽었어요</button>}
+            ? <button className="btn grey f1" onClick={guard(() => { unmarkRead(i, day); toast('읽음 표시를 취소했어요'); })}><Icon name="check" /> 읽음 · 눌러서 취소</button>
+            : <button className="btn f1" onClick={guard(finish)}><Icon name="check" /> 다 읽었어요</button>}
           <button className="btn grey" onClick={guard(() => nav(`/read/${(i + 1) % 4}${q}`, { replace: true, state: loc.state }))} aria-label="다음 장"><Icon name="next" /></button>
         </div>
       </div>

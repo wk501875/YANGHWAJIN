@@ -47,11 +47,11 @@ export function Admin() {
       <div className="grid2">
         {tiles.map(([label, n, to]) => (
           to.startsWith('#')
-            ? <a key={label} href={to} className="card tight" style={{ textDecoration: 'none', color: 'inherit' }} onClick={(e) => { e.preventDefault(); document.getElementById(to.slice(1))?.scrollIntoView({ behavior: 'smooth' }); }}>
-                <div className="mid num" style={{ color: n ? 'var(--danger)' : 'var(--ink)' }}>{n}</div><div className="small muted">{label}</div>
+            ? <a key={label} href={to} className="card tight nodeco inherit" onClick={(e) => { e.preventDefault(); document.getElementById(to.slice(1))?.scrollIntoView({ behavior: 'smooth' }); }}>
+                <div className={`mid num ${n ? 'danger' : 'ink'}`}>{n}</div><div className="small muted">{label}</div>
               </a>
-            : <Link key={label} to={to} className="card tight" style={{ textDecoration: 'none', color: 'inherit' }}>
-                <div className="mid num" style={{ color: n ? 'var(--danger)' : 'var(--ink)' }}>{n}</div><div className="small muted">{label}</div>
+            : <Link key={label} to={to} className="card tight nodeco inherit">
+                <div className={`mid num ${n ? 'danger' : 'ink'}`}>{n}</div><div className="small muted">{label}</div>
               </Link>
         ))}
       </div>
@@ -67,7 +67,7 @@ export function Admin() {
           const isTeacher = staffRoster || teacherClaim;
           const sel = pick[m.id] ?? m.classId;
           return (
-          <div key={m.id} className="stack" style={{ gap: 8, paddingBottom: 12, borderBottom: '1px solid var(--sunk)' }}>
+          <div key={m.id} className="stack g8 divided">
             <div className="row between">
               <span><b>{m.name}</b>{isTeacher ? ' 선생님' : ''} <span className="muted small">· {m.sex} · 깨사모 {m.loginId}</span></span>
               {staffRoster
@@ -76,13 +76,13 @@ export function Admin() {
                   ? <span className="tag blue">선생님으로 가입 · 명단에 없음</span>
                   : r ? <span className="tag green">명단 일치 · {className(r.classId)}</span> : <span className="tag red">명단에 없음</span>}
             </div>
-            <div className="row" style={{ gap: 8 }}>
-              <select className="input" style={{ flex: 1 }} aria-label="분반" value={sel} onChange={(e) => setPick({ ...pick, [m.id]: e.target.value })}>
+            <div className="row g8">
+              <select className="input f1" aria-label="분반" value={sel} onChange={(e) => setPick({ ...pick, [m.id]: e.target.value })}>
                 {isTeacher && <option value="">분반 없음</option>}
                 {classList().filter((c) => isTeacher || c.name.includes(m.sex)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
               {teacherClaim && !isAdmin
-                ? <span className="tiny muted" style={{ flex: 'none' }}>주임 선생님이 승인해요</span>
+                ? <span className="tiny muted fnone">주임 선생님이 승인해요</span>
                 : <button className="btn sm" disabled={!isTeacher && !sel} onClick={() => run(data.approveMember(m.id, sel || null, teacherClaim), `${m.name} 승인했어요`, members.reload)}>{teacherClaim ? '교사로 승인' : '승인'}</button>}
               <ConfirmButton label="거절" confirmLabel="정말 거절" onConfirm={() => run(data.rejectMember(m.id), '다시 고르도록 돌려보냈어요', members.reload)} />
             </div>
@@ -93,11 +93,11 @@ export function Admin() {
 
       {/* 깨사모에 안 올라간 교제록 */}
       {unposted.data.length > 0 && (
-        <section className="card stack" style={{ gap: 8 }}>
+        <section className="card stack g8">
           <div className="row between"><h3>깨사모에 안 올라간 교제록</h3><span className="small muted">{unposted.data.length}건</span></div>
           {unposted.data.map((g) => (
-            <div key={g.id} className="row between" style={{ gap: 8 }}>
-              <span style={{ minWidth: 0 }}><b>{g.title}</b><br /><span className="tiny muted">{g.by.name} 작성 · 임원이 최근에 로그인했어야 올릴 수 있어요</span></span>
+            <div key={g.id} className="row between g8">
+              <span className="min0"><b>{g.title}</b><br /><span className="tiny muted">{g.by.name} 작성 · 임원이 최근에 로그인했어야 올릴 수 있어요</span></span>
               <button className="btn sm" onClick={() => data.retryGyoje(g.id).then((r) => { toast(r.jbchPosted ? '깨사모 게시판에 올렸어요' : `아직 못 올렸어요${r.why ? ` (${r.why})` : ''}`); unposted.reload(); }).catch((e) => toast(e.message))}>다시 올리기</button>
             </div>
           ))}
@@ -109,16 +109,16 @@ export function Admin() {
         <div className="row between"><h3>교제록 승인</h3><span className="small muted">{pendingGyoje.length}건</span></div>
         {pendingGyoje.length === 0 && <span className="small muted">기다리는 교제록이 없어요.</span>}
         {pendingGyoje.map((g) => (
-          <div key={g.id} className="stack" style={{ gap: 8, paddingBottom: 12, borderBottom: '1px solid var(--sunk)' }}>
+          <div key={g.id} className="stack g8 divided">
             <div className="row between"><b>{g.title}</b><span className="tag blue">대기</span></div>
             <NameTag p={g.by} size={30} />
-            {g.photoUrls.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>{g.photoUrls.slice(0, 3).map((src) => <img key={src} src={src} alt="" loading="lazy" decoding="async" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 10 }} />)}</div>}
+            {g.photoUrls.length > 0 && <div className="thumbs">{g.photoUrls.slice(0, 3).map((src) => <img key={src} src={src} alt="" loading="lazy" decoding="async" className="thumb" />)}</div>}
             <div className="small"><b>참석</b> {g.gyoje?.attend}명 · <b>말씀</b> {g.gyoje?.word}</div>
-            <div className="small" style={{ whiteSpace: 'pre-line' }}>{g.body}</div>
+            <div className="small pre-line">{g.body}</div>
             <input className="input" placeholder="수정 요청 메모 (선택)" value={note[g.id] ?? ''} onChange={(e) => setNote({ ...note, [g.id]: e.target.value })} aria-label="수정 요청 메모" />
-            <div className="row" style={{ gap: 8 }}>
-              <button className="btn" style={{ flex: 1 }} onClick={() => data.approveGyoje(g.id).then((r) => { toast(r.jbchPosted ? '승인했어요 · 깨사모 게시판에도 올라갔어요' : `승인했어요 · 깨사모에는 아직 안 올라갔어요${r.why ? ` (${r.why})` : ''}`); unposted.reload(); gyoje.reload(); status.reload(); }).catch((e) => toast(e.message))}>승인</button>
-              <button className="btn grey" style={{ flex: 1 }} onClick={() => run(data.reviseGyoje(g.id, note[g.id] ?? ''), '임원에게 수정 요청을 보냈어요', gyoje.reload)}>수정 요청</button>
+            <div className="row g8">
+              <button className="btn f1" onClick={() => data.approveGyoje(g.id).then((r) => { toast(r.jbchPosted ? '승인했어요 · 깨사모 게시판에도 올라갔어요' : `승인했어요 · 깨사모에는 아직 안 올라갔어요${r.why ? ` (${r.why})` : ''}`); unposted.reload(); gyoje.reload(); status.reload(); }).catch((e) => toast(e.message))}>승인</button>
+              <button className="btn grey f1" onClick={() => run(data.reviseGyoje(g.id, note[g.id] ?? ''), '임원에게 수정 요청을 보냈어요', gyoje.reload)}>수정 요청</button>
             </div>
           </div>
         ))}
@@ -126,9 +126,9 @@ export function Admin() {
       </section>
 
       {/* 이번 주 한 번도 안 읽은 학생 */}
-      <section className="card stack" style={{ gap: 6 }}>
+      <section className="card stack g6">
         <div className="row between"><h3>이번 주 아직 안 읽은 학생</h3><span className="small muted">월요일부터 · {inactive.data.length}명</span></div>
-        {inactive.error && <span className="small" style={{ color: 'var(--danger)' }}>{inactive.error}</span>}
+        {inactive.error && <span className="small danger">{inactive.error}</span>}
         {!inactive.loading && !inactive.error && inactive.data.length === 0 && <span className="small muted">모든 학생이 이번 주에 한 번 이상 읽었어요.</span>}
         {inactive.data.map((w) => <div key={w.userid} className="list-row"><span className="name">{w.name}</span><span className="name-sub"> · {className(w.classId)}</span></div>)}
         <span className="tiny muted">일요일 저녁 8시에 선생님께 숫자만 알림으로 가요. 이름은 여기서만 보여요.</span>
@@ -138,25 +138,25 @@ export function Admin() {
       <section className="card">
         <div className="card-head"><h3>학생 현황 · 이번 달</h3><span className="tiny muted">주일 출석은 시트 연동 후</span></div>
         {status.data.length === 0 && <span className="small muted">승인된 학생이 아직 없어요.</span>}
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>
-            {status.data.length > 0 && <thead><tr>{['이름 · 분반', '토요교제', '맥체인', '공부'].map((h) => <th key={h} style={{ textAlign: 'left', padding: '8px 6px', fontSize: 12, color: 'var(--muted)', borderBottom: '1px solid var(--line)', whiteSpace: 'nowrap' }}>{h}</th>)}</tr></thead>}
+        <div className="scroll-x">
+          <table className="table">
+            {status.data.length > 0 && <thead><tr>{['이름 · 분반', '토요교제', '맥체인', '공부'].map((h) => <th key={h}>{h}</th>)}</tr></thead>}
             <tbody>
               {status.data.map((r) => (
                 <tr key={r.who.userid}>
-                  <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--sunk)', whiteSpace: 'nowrap' }}>
-                    {r.missedTwo && <span title="토요교제 2번 연속 불참" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--danger)', marginRight: 6 }} />}
-                    {r.who.name} <span className="muted">· {className(r.who.classId)}</span>{!r.joined && <span className="tag" style={{ marginLeft: 6 }}>미가입</span>}
+                  <td className="nowrap">
+                    {r.missedTwo && <span title="토요교제 2번 연속 불참" className="dot" />}
+                    {r.who.name} <span className="muted">· {className(r.who.classId)}</span>{!r.joined && <span className="tag ml6">미가입</span>}
                   </td>
-                  <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--sunk)' }}>{r.saturdays}/{r.saturdayTotal}</td>
-                  <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--sunk)' }}>{r.chapters}장</td>
-                  <td style={{ padding: '10px 6px', borderBottom: '1px solid var(--sunk)' }}>{r.hours}h</td>
+                  <td>{r.saturdays}/{r.saturdayTotal}</td>
+                  <td>{r.chapters}장</td>
+                  <td>{r.hours}h</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <div className="tiny muted" style={{ marginTop: 8 }}>빨간 점: 토요교제 2번 연속 불참 · 미가입: 분반 편성표에 있지만 아직 앱에 가입하지 않은 학생 ({status.data.filter((r) => !r.joined).length}명)</div>
+        <div className="tiny muted mt8">빨간 점: 토요교제 2번 연속 불참 · 미가입: 분반 편성표에 있지만 아직 앱에 가입하지 않은 학생 ({status.data.filter((r) => !r.joined).length}명)</div>
       </section>
 
       {/* 시상 */}
@@ -175,12 +175,12 @@ export function Admin() {
 
       {/* 역할 지정 (최고 관리자) */}
       {isAdmin && (
-        <section className="card stack" style={{ gap: 6 }}>
+        <section className="card stack g6">
           <div className="row between"><h3>회원과 역할</h3><span className="small muted">{members.data.filter((m) => m.approved).length}명</span></div>
           <input className="input" placeholder="이름 검색" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="이름 검색" />
           {members.data.filter((m) => m.approved && m.name.includes(filter)).map((m) => (
-            <button key={m.id} className="list-row" style={{ border: 0, background: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }} onClick={() => setEditing(m)}>
-              <span style={{ flex: 1 }}><b>{m.name}</b> <span className="muted small">· {m.title || className(m.classId) || '분반 없음'}</span></span>
+            <button key={m.id} className="list-row row-btn" onClick={() => setEditing(m)}>
+              <span className="f1"><b>{m.name}</b> <span className="muted small">· {m.title || className(m.classId) || '분반 없음'}</span></span>
               <span className="tag">{ROLES.find((r) => r[0] === m.role)?.[1]}</span>
             </button>
           ))}

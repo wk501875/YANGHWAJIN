@@ -63,7 +63,7 @@ export function GyojeWrite() {
   }
 
   return (
-    <main className="page" style={{ paddingBottom: 40 }}>
+    <main className="page no-tabbar">
       <PageHead back title="토요교제록" eyebrow="고등부 전체" />
 
       <section className="card stack">
@@ -72,11 +72,11 @@ export function GyojeWrite() {
           <label htmlFor="gp">사진 (최대 10장)</label>
           <input id="gp" type="file" accept="image/*" multiple className="input" onChange={(e) => setPhotos([...photos, ...(e.target.files ?? [])].slice(0, 10))} />
           {photos.length > 0 && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+            <div className="thumbs">
               {previews.map((src, k) => (
-                <div key={src} style={{ position: 'relative' }}>
-                  <img src={src} alt={`선택한 사진 ${k + 1}`} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 12, display: 'block' }} />
-                  <button type="button" className="btn grey sm" style={{ position: 'absolute', top: 4, right: 4 }} onClick={() => setPhotos(photos.filter((_, i) => i !== k))} aria-label={`사진 ${k + 1} 빼기`}>빼기</button>
+                <div className="rel" key={src}>
+                  <img src={src} alt={`선택한 사진 ${k + 1}`} className="thumb" />
+                  <button type="button" className="btn grey sm corner" onClick={() => setPhotos(photos.filter((_, i) => i !== k))} aria-label={`사진 ${k + 1} 빼기`}>빼기</button>
                 </div>
               ))}
             </div>
@@ -89,9 +89,9 @@ export function GyojeWrite() {
         {roster.length === 0 && <span className="small muted">명단을 불러오는 중이에요.</span>}
         {roster.map(([cid, names]) => (
           <div key={cid}>
-            <div className="tiny muted" style={{ marginBottom: 6 }}>{className(cid)}</div>
-            <div className="chips" style={{ flexWrap: 'wrap' }}>
-              {names.map((n) => <button key={n.key} className="chip" style={{ background: attend[n.key] ? undefined : 'var(--sunk)' }} aria-pressed={!!attend[n.key]} onClick={() => setAttend({ ...attend, [n.key]: !attend[n.key] })}>{n.name}</button>)}
+            <div className="tiny muted mb6">{className(cid)}</div>
+            <div className="chips wrap">
+              {names.map((n) => <button key={n.key} className="chip" aria-pressed={!!attend[n.key]} onClick={() => setAttend({ ...attend, [n.key]: !attend[n.key] })}>{n.name}</button>)}
             </div>
           </div>
         ))}
@@ -107,17 +107,17 @@ export function GyojeWrite() {
         <h3>기도부탁 (사람별)</h3>
         {prayers.map((p, i) => (
           <div key={i} className="row">
-            <input className="input" style={{ width: 96 }} value={p.name} placeholder="이름" aria-label="이름" list="gyoje-names" onChange={(e) => setPrayers(prayers.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} />
+            <input className="input w96" value={p.name} placeholder="이름" aria-label="이름" list="gyoje-names" onChange={(e) => setPrayers(prayers.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} />
             <input className="input" value={p.text} placeholder="기도부탁" aria-label="기도부탁" onChange={(e) => setPrayers(prayers.map((x, k) => (k === i ? { ...x, text: e.target.value } : x)))} />
           </div>
         ))}
         <datalist id="gyoje-names">{roster.flatMap(([, l]) => l).map((n) => <option key={n.key} value={n.name} />)}</datalist>
-        <button className="btn grey sm" style={{ alignSelf: 'flex-start' }} onClick={() => setPrayers([...prayers, { name: '', text: '' }])}><Icon name="plus" /> 사람 추가</button>
+        <button className="btn grey sm self-start" onClick={() => setPrayers([...prayers, { name: '', text: '' }])}><Icon name="plus" /> 사람 추가</button>
         <span className="tiny muted">승인되면 한 줄씩 기도제목 탭에 올라가요.</span>
       </section>
 
       <button className="btn full" disabled={busy || !word.trim() || !body.trim()} onClick={submit}>{busy ? '보내는 중…' : '선생님께 승인 요청'}</button>
-      <p className="tiny muted" style={{ margin: 0, textAlign: 'center' }}>승인되면 깨사모 중고등부 게시판에 {s.user!.username} 이름으로 올라가요.</p>
+      <p className="tiny muted m0 center">승인되면 깨사모 중고등부 게시판에 {s.user!.username} 이름으로 올라가요.</p>
     </main>
   );
 }

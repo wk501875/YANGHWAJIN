@@ -21,18 +21,18 @@ export function More() {
   return (
     <main className="page">
       <PageHead title="더보기" />
-      <section className="card row" style={{ padding: 18 }}>
+      <section className="card tight row">
         <Avatar name={u.username} src={u.avatar} size={56} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="bold" style={{ fontSize: 17 }}>{l.main}</div>
+        <div className="f1 min0">
+          <div className="bold fs17">{l.main}</div>
           <div className="small muted">{l.sub || u.churchname} · 연속 {streak}일</div>
         </div>
       </section>
-      <section className="card" style={{ padding: '4px 18px' }}>
+      <section className="card menu">
         {items.map(([to, icon, title, sub]) => (
-          <Link key={to} to={to} className="list-row" style={{ textDecoration: 'none', color: 'inherit' }}>
-            <span style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--sunk)', display: 'grid', placeItems: 'center' }}><Icon name={icon} size={20} /></span>
-            <span style={{ flex: 1 }}><span className="bold">{title}</span><span className="tiny muted" style={{ display: 'block' }}>{sub}</span></span>
+          <Link key={to} to={to} className="list-row nodeco inherit">
+            <span className="icon-tile"><Icon name={icon} size={20} /></span>
+            <span className="f1"><span className="bold">{title}</span><span className="tiny muted block">{sub}</span></span>
             <span className="muted">›</span>
           </Link>
         ))}

@@ -41,11 +41,11 @@ export function Onboarding() {
 
   if (submitted) {
     return (
-      <main className="page" style={{ minHeight: '100vh', justifyContent: 'center' }}>
-        <div className="card stack" style={{ alignItems: 'center', textAlign: 'center', padding: 28 }}>
+      <main className="page centered">
+        <div className="card stack hero">
           <Avatar name={u.username} src={u.avatar} size={72} />
           <h1 className="title">선생님 승인을 기다리고 있어요</h1>
-          <p className="muted small" style={{ margin: 0 }}>
+          <p className="muted small m0">
             {u.username} · {u.signupKind === 'teacher' ? '선생님' : classList().find((c) => c.id === u.classId)?.name}<br />
             {push ? '선생님이 승인하면 알림으로 알려 드릴게요.' : '알림을 켜 두면 승인됐을 때 바로 알려 드려요.'}
           </p>
@@ -63,51 +63,51 @@ export function Onboarding() {
       <div>
         <div className="eyebrow">처음 오셨네요</div>
         <h1 className="display">{u.username}님, 반가워요</h1>
-        <p className="muted small" style={{ margin: '6px 0 0' }}>{u.churchname}교회 · {u.sex}{u.birth ? ` · 생일 ${Number(u.birth.slice(5, 7))}월 ${Number(u.birth.slice(8))}일` : ''} (깨사모 정보)</p>
+        <p className="muted small m0 mt6">{u.churchname}교회 · {u.sex}{u.birth ? ` · 생일 ${Number(u.birth.slice(5, 7))}월 ${Number(u.birth.slice(8))}일` : ''} (깨사모 정보)</p>
       </div>
 
       <section className="card stack">
-        <h3 style={{ margin: 0, fontSize: 15 }}>어떤 분이세요?</h3>
+        <h3 className="m0 fs15">어떤 분이세요?</h3>
         <div className="seg" role="group" aria-label="가입 구분">
           <button aria-pressed={kind === 'student'} disabled={onRosterAsStaff} onClick={() => { setKind('student'); setClassId(''); }}>학생</button>
           <button aria-pressed={kind === 'teacher'} onClick={() => { setKind('teacher'); setClassId(match?.classId ?? ''); }}>선생님</button>
         </div>
         {match && (
-          <div className="small" style={{ background: 'var(--accent-soft)', color: 'var(--accent)', borderRadius: 12, padding: '10px 12px' }}>
+          <div className="small callout accent">
             {match.kind === 'student' ? '2027 분반 편성표에서 찾았어요. 맞으면 그대로 요청하세요.' : '선생님 명단에서 찾았어요. 승인되면 선생님으로 바로 지정돼요.'}
           </div>
         )}
         {kind === 'student' && (
           <>
-            <h3 style={{ margin: '4px 0 0', fontSize: 15 }}>내 분반을 골라 주세요</h3>
+            <h3 className="fs15 mt4">내 분반을 골라 주세요</h3>
             <div className="grid2">
               {(s.classes.length ? s.classes : classList()).filter((c) => c.name.includes(u.sex)).map((c) => (
-                <button key={c.id} className="chip" aria-pressed={classId === c.id} onClick={() => setClassId(c.id)} style={{ padding: '12px', borderRadius: 14, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, whiteSpace: 'normal', textAlign: 'left', background: classId === c.id ? undefined : 'var(--sunk)' }}>
-                  <span style={{ fontWeight: 600 }}>{c.name}</span>
-                  {c.teacher && <span className="tiny" style={{ opacity: .75 }}>{c.teacher} 선생님</span>}
+                <button key={c.id} className="chip pick stacked" aria-pressed={classId === c.id} onClick={() => setClassId(c.id)}>
+                  <span className="semi">{c.name}</span>
+                  {c.teacher && <span className="tiny faded">{c.teacher} 선생님</span>}
                 </button>
               ))}
             </div>
-            <p className="tiny muted" style={{ margin: 0 }}>깨사모 성별({u.sex})에 맞는 분반만 보여요.</p>
+            <p className="tiny muted m0">깨사모 성별({u.sex})에 맞는 분반만 보여요.</p>
           </>
         )}
         {kind === 'teacher' && !onRosterAsStaff && (
           <>
-            <h3 style={{ margin: '4px 0 0', fontSize: 15 }}>담당 분반이 있다면 골라 주세요</h3>
+            <h3 className="fs15 mt4">담당 분반이 있다면 골라 주세요</h3>
             <div className="grid2">
               {(s.classes.length ? s.classes : classList()).map((c) => (
-                <button key={c.id} className="chip" aria-pressed={classId === c.id} onClick={() => setClassId(classId === c.id ? '' : c.id)} style={{ padding: '12px', borderRadius: 14, whiteSpace: 'normal', textAlign: 'left', background: classId === c.id ? undefined : 'var(--sunk)' }}>{c.name}</button>
+                <button key={c.id} className="chip pick" aria-pressed={classId === c.id} onClick={() => setClassId(classId === c.id ? '' : c.id)}>{c.name}</button>
               ))}
             </div>
-            <p className="tiny muted" style={{ margin: 0 }}>분반이 없으면 고르지 않아도 돼요. 주임 선생님이 확인한 뒤 선생님으로 지정해 드려요.</p>
+            <p className="tiny muted m0">분반이 없으면 고르지 않아도 돼요. 주임 선생님이 확인한 뒤 선생님으로 지정해 드려요.</p>
           </>
         )}
-        {onRosterAsStaff && <p className="tiny muted" style={{ margin: 0 }}>{match!.classId ? '담당 분반은 명단 그대로 들어가요.' : '담당 분반 없이 선생님으로 들어가요.'}</p>}
+        {onRosterAsStaff && <p className="tiny muted m0">{match!.classId ? '담당 분반은 명단 그대로 들어가요.' : '담당 분반 없이 선생님으로 들어가요.'}</p>}
       </section>
 
       <section className="card stack">
-        <h3 style={{ margin: 0, fontSize: 15 }}>이 앱에서 쓰는 정보</h3>
-        <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
+        <h3 className="m0 fs15">이 앱에서 쓰는 정보</h3>
+        <ul className="small muted list">
           <li>깨사모의 이름, 성별, 교회, 생일(월·일)과 프로필 사진</li>
           <li>성경 읽기, 공부 시간, 토요교제 참석 기록 (선생님이 함께 봐요)</li>
           <li>앱에 쓴 글과 댓글 (고등부 전체가 봐요)</li>
@@ -120,7 +120,7 @@ export function Onboarding() {
         try { await data.submitSignup(kind, cls); } catch (e) { toast(e instanceof Error ? e.message : '요청하지 못했어요'); return; }
         setUser({ classId: cls, signupKind: kind });
       }}>{kind === 'teacher' ? '주임 선생님께 가입 승인 요청' : '선생님께 가입 승인 요청'}</button>
-      <button className="btn soft sm" style={{ alignSelf: 'center' }} onClick={signOut}>다른 아이디로 로그인</button>
+      <button className="btn soft sm self-center" onClick={signOut}>다른 아이디로 로그인</button>
     </main>
   );
 }

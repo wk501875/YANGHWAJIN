@@ -32,26 +32,26 @@ export function Bible() {
     <main className="page">
       <div className="topbar"><span className="title">성경읽기</span><span className="small muted">맥체인 1년 읽기표</span></div>
 
-      <section className="card stack" style={{ gap: 4, padding: '12px 12px 6px' }}>
-        <div className="row between" style={{ padding: '0 4px 4px' }}>
+      <section className="card stack g4 day-card">
+        <div className="row between px4 pb4">
           <button className="circle-btn" onClick={() => go(shift(day, -1))} aria-label="전날"><Icon name="back" /></button>
-          <div style={{ textAlign: 'center' }}>
-            <div className="bold" style={{ fontSize: 17 }}>{label(fromKey(day))}</div>
-            <div className="tiny muted">{isToday ? '오늘' : <button className="btn sm soft" style={{ padding: '2px 8px', marginTop: 2 }} onClick={() => go(todayKey)}>오늘로</button>}</div>
+          <div className="center">
+            <div className="bold fs17">{label(fromKey(day))}</div>
+            <div className="tiny muted">{isToday ? '오늘' : <button className="btn sm soft compact" onClick={() => go(todayKey)}>오늘로</button>}</div>
           </div>
           <button className="circle-btn" onClick={() => go(shift(day, 1))} aria-label="다음 날"><Icon name="next" /></button>
         </div>
-        <div style={{ padding: '0 8px' }}>
+        <div className="px8">
           {chapters.map((c, i) => {
             const on = done.includes(i);
             return (
-              <Link key={i} to={`/read/${i}${q}`} state={{ fromBible: true }} className="list-row" style={{ padding: '14px 0' }}>
-                <span style={{ width: 26, height: 26, borderRadius: 8, display: 'grid', placeItems: 'center', background: on ? 'var(--accent-fill)' : 'var(--sunk)', color: '#fff', flex: 'none' }}>
+              <Link key={i} to={`/read/${i}${q}`} state={{ fromBible: true }} className="list-row roomy">
+                <span className={`check-box ${on ? 'on' : ''}`}>
                   {on && <Icon name="check" size={15} stroke={3} />}
                 </span>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ fontSize: 17, fontWeight: 600, color: on ? 'var(--muted)' : 'var(--ink)' }}>{c.ref}</span>
-                  <span className="tiny muted" style={{ display: 'block' }}>{i < 2 ? '가정' : '개인'} 읽기 {i % 2 + 1}</span>
+                <span className="f1 min0">
+                  <span className={`fs17 semi ${on ? 'ink-muted' : 'ink'}`}>{c.ref}</span>
+                  <span className="tiny muted block">{i < 2 ? '가정' : '개인'} 읽기 {i % 2 + 1}</span>
                 </span>
                 <span className="small muted">{on ? '읽음' : '읽기'}</span>
                 <Icon name="next" size={18} />
@@ -59,7 +59,7 @@ export function Bible() {
             );
           })}
         </div>
-        <div style={{ padding: '4px 8px 8px' }}>
+        <div className="pt4 px8 pb8">
           <button className="btn soft full" onClick={async () => {
             const r = await shareRange(chapters.map((c) => c.ref), fromKey(day));
             if (r === 'copied') toast('복사했어요. 카톡방에 붙여 넣어 보내세요');
@@ -69,11 +69,11 @@ export function Bible() {
       </section>
 
       {missedTotal > 0 && (
-        <section className="card stack" style={{ gap: 4 }}>
+        <section className="card stack g4">
           <div className="row between"><h3>밀린 읽기</h3><span className="small muted">최근 7일 · {missedTotal}장</span></div>
           {missed.map((x) => (
-            <button key={x.key} className="list-row" style={{ border: 0, background: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit' }} onClick={() => go(x.key)}>
-              <span style={{ flex: 1 }}>{label(fromKey(x.key))}</span>
+            <button key={x.key} className="list-row row-btn" onClick={() => go(x.key)}>
+              <span className="f1">{label(fromKey(x.key))}</span>
               <span className="tag">{x.left}장 남음</span>
               <Icon name="next" size={18} />
             </button>
@@ -83,16 +83,16 @@ export function Bible() {
       )}
 
       <div className="grid2">
-        <section className="card tight stack" style={{ gap: 4 }}><span className="small muted">연속</span><span className="mid num">{streak}일</span></section>
-        <section className="card tight stack" style={{ gap: 4 }}><span className="small muted">이번 달</span><span className="mid num">{monthChapters}장</span></section>
+        <section className="card tight stack g4"><span className="small muted">연속</span><span className="mid num">{streak}일</span></section>
+        <section className="card tight stack g4"><span className="small muted">이번 달</span><span className="mid num">{monthChapters}장</span></section>
       </div>
       <section className="card tight row between">
         <span className="small">오늘 카톡 공유</span>
         <span className={`tag ${sharedToday ? 'blue' : ''}`}>{sharedToday ? '완료 · 말씀왕 +1점' : '아직'}</span>
       </section>
-      <p className="tiny muted" style={{ margin: '0 6px' }}>
+      <p className="tiny muted hint">
         구절을 누르면 형광펜, 복사, 카톡 공유를 할 수 있어요. 공유는 하루 1번까지 분반 말씀왕 점수에 들어가요.<br />
-        읽기표 출처: <a href="https://github.com/willswire/mcheyne" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>willswire/mcheyne</a> (Apache 2.0)
+        읽기표 출처: <a className="inherit" href="https://github.com/willswire/mcheyne" target="_blank" rel="noreferrer">willswire/mcheyne</a> (Apache 2.0)
       </p>
     </main>
   );

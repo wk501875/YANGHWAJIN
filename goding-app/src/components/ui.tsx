@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useBackClose } from '../lib/nav';
 import type { ClassGroup, Person } from '../api/types';
@@ -28,9 +28,9 @@ export function nameLabel(p: Person): { main: string; sub: string } {
 export function NameTag({ p, size = 40, meta }: { p: Person; size?: number; meta?: string }) {
   const l = nameLabel(p);
   return (
-    <div className="row" style={{ minWidth: 0 }}>
+    <div className="row min0">
       <Avatar name={p.name} size={size} />
-      <div style={{ minWidth: 0 }}>
+      <div className="min0">
         <div className="name">{l.main}{l.sub && <span className="name-sub"> · {l.sub}</span>}</div>
         {meta && <div className="name-sub">{meta}</div>}
       </div>
@@ -41,10 +41,10 @@ export function NameTag({ p, size = 40, meta }: { p: Person; size?: number; meta
 export function PageHead({ title, eyebrow, back, right }: { title: string; eyebrow?: string; back?: boolean; right?: ReactNode }) {
   const nav = useNavigate();
   return (
-    <div className="topbar" style={{ alignItems: 'center' }}>
-      <div className="row" style={{ minWidth: 0 }}>
+    <div className="topbar items-center">
+      <div className="row min0">
         {back && <button className="circle-btn" onClick={() => ((window.history.state?.idx ?? 0) > 0 ? nav(-1) : nav('/'))} aria-label="뒤로"><Icon name="back" /></button>}
-        <div style={{ minWidth: 0 }}>
+        <div className="min0">
           {eyebrow && <div className="eyebrow">{eyebrow}</div>}
           <h1 className="title">{title}</h1>
         </div>
@@ -79,7 +79,7 @@ export function Sheet({ open, onClose, children, label }: { open: boolean; onClo
   if (!open) return null;
   return (
     <div className="scrim" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} ref={box} tabIndex={-1} style={{ outline: 'none' }}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} ref={box} tabIndex={-1}>
         <div className="grip" />
         {children}
       </div>
@@ -88,8 +88,8 @@ export function Sheet({ open, onClose, children, label }: { open: boolean; onClo
 }
 
 /** A button for actions that can't be undone: the first tap asks, a second tap within 4 seconds does it. */
-export function ConfirmButton({ label, confirmLabel = '정말 할까요?', onConfirm, className = 'btn grey sm', style, ariaLabel }: {
-  label: ReactNode; confirmLabel?: string; onConfirm: () => void; className?: string; style?: CSSProperties; ariaLabel?: string;
+export function ConfirmButton({ label, confirmLabel = '정말 할까요?', onConfirm, className = 'btn grey sm', ariaLabel }: {
+  label: ReactNode; confirmLabel?: string; onConfirm: () => void; className?: string; ariaLabel?: string;
 }) {
   const [armed, setArmed] = useState(false);
   const timer = useRef<number>();
@@ -97,9 +97,8 @@ export function ConfirmButton({ label, confirmLabel = '정말 할까요?', onCon
   return (
     <button
       type="button"
-      className={className}
+      className={armed ? `${className} armed` : className}
       aria-label={armed ? confirmLabel : ariaLabel}
-      style={armed ? { ...style, background: 'var(--danger-fill)', color: '#fff' } : style}
       onClick={() => {
         if (armed) { window.clearTimeout(timer.current); setArmed(false); onConfirm(); return; }
         setArmed(true);

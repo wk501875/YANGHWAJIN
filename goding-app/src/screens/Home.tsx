@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import * as data from '../api/data';
 import { useRemote } from '../lib/useRemote';
 import { personOf, useApp, useDerived } from '../store/AppStore';
@@ -15,7 +15,6 @@ const READ_BADGES = [10, 30, 50, 100, 200, 300, 365];
 export function Home() {
   const { s, toast } = useApp();
   const { doneToday, streak, studySec } = useDerived();
-  const nav = useNavigate();
   const [kind, setKind] = useState<'word' | 'study'>('word');
   const u = s.user!;
   const now = new Date();
@@ -76,9 +75,9 @@ export function Home() {
           {doneToday === 0 && '하루 1장만 읽어도 분반 점수와 연속 읽기에 들어가요. '}
           {next === -1 ? '오늘 4장을 모두 읽었어요' : <>다음 읽을 장 · <b style={{ color: 'var(--ink)', fontWeight: 600 }}>{chapters[next].ref}</b></>}
         </div>
-        <button className="btn full" onClick={() => nav(next === -1 ? '/bible' : `/read/${next}`)}>
+        <Link className="btn full" to={next === -1 ? '/bible' : `/read/${next}`}>
           {next === -1 ? '오늘 읽은 말씀 보기' : doneToday === 0 ? '읽기 시작' : '이어서 읽기'}
-        </button>
+        </Link>
       </section>
 
       <div className="grid2">

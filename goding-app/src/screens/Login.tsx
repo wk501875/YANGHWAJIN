@@ -38,11 +38,11 @@ export function Login() {
       <form className="card stack" onSubmit={submit} style={{ marginTop: 8 }}>
         <div className="field">
           <label htmlFor="uid">깨사모 아이디</label>
-          <input id="uid" className="input" autoComplete="username" value={id} onChange={(e) => setId(e.target.value)} required />
+          <input id="uid" name="username" className="input" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={id} onChange={(e) => setId(e.target.value)} required />
         </div>
         <div className="field">
           <label htmlFor="pw">비밀번호</label>
-          <input id="pw" className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required />
+          <input id="pw" name="password" className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required />
         </div>
         {err && <div className="small" style={{ color: 'var(--danger)' }} role="alert">{err}</div>}
         <button className="btn full" disabled={busy}>{busy ? '확인 중…' : '로그인'}</button>

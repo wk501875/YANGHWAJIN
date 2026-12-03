@@ -77,7 +77,7 @@ export async function postGyoje(admin: SupabaseClient, post: any): Promise<{ uid
   try {
     if (!BOARD_ID()) return { uid: null, why: '게시판 번호가 설정되지 않았어요' };
     const hash = await hashOf(admin, post.author);
-    if (!hash) return { uid: null, why: '작성한 임원이 다시 로그인해야 해요' };
+    if (!hash) return { uid: null, why: '작성자가 다시 로그인해야 해요' };
     const fileId: string[] = [];
     const fileName: string[] = [];
     for (const path of (post.photos ?? []) as string[]) {

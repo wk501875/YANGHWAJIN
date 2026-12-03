@@ -240,6 +240,7 @@ export async function classScores(): Promise<ClassScore[]> {
     classId: String(r.class_id), members: Number(r.members),
     avgChapters: Math.round(Number(r.avg_chapters) * 10) / 10, avgShares: Math.round(Number(r.avg_shares) * 10) / 10,
     avgStudyHours: Math.round(Number(r.avg_study_hours) * 10) / 10, avgBonusHours: Math.round(Number(r.avg_bonus_hours ?? 0) * 10) / 10,
+    avgAttendBonus: Math.round(Number(r.avg_attend_bonus ?? 0) * 10) / 10,
     participatingRead: Number(r.participating_read), participatingStudy: Number(r.participating_study),
   }));
 }

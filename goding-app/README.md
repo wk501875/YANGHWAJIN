@@ -42,6 +42,7 @@ npm run build      # dist/ 에 정적 파일 생성
 | `migrations/0015_notice_teachers_only.sql` | 공지 작성은 선생님(교사·주임)만 |
 | `migrations/0016_attendance_sheet.sql` | 교제록의 출석부 반영 기록 (`gyoje_sheet_at`, `gyoje_sheet_note`) |
 | `functions/attendance` + `_shared/sheet.ts` | 구글 출석부 연동: 학생 현황 읽기, 승인된 교제록 참석자 표시 (설정: `apps-script/README.md`) |
+| `migrations/0017_attendance_bonus.sql` | 말씀왕 출석 보너스: `attendance_marks`, 점수 함수에 `avg_attend_bonus`, 매시간 출석부 동기화 |
 | `functions/login` | 깨사모 로그인 → 회원정보 → 앱 계정·세션. 비밀번호는 저장하지 않고, 교제록 게시용 hash만 서버에 보관 |
 | `functions/jbch` | 토큰 없이 쓰는 읽기 전용 API 프록시 (토브성경, 교회 일정, 주암송, 집회 일정 등) |
 | `functions/gyoje-approve` | 교사 승인 → 기도제목 생성 → 깨사모 중고등부 게시판에 임원 이름으로 게시 |
@@ -86,8 +87,18 @@ npm run build      # dist/ 에 정적 파일 생성
 | 매일 21:05 | `awards_heads_up()` 말일 밤에만 선생님께 "내일 시상 발표" 안내 |
 | 매일 09:05 | `finalize_awards()` 1일에만 지난달 말씀왕·열공왕 자동 발표 (이미 발표했거나 동점이면 건너뜀) |
 | 5분마다 | `board-sync` 최근 교제록 글의 깨사모 댓글을 앱으로 가져오고, 아직 못 보낸 앱 댓글을 깨사모로 보냄 |
+| 매시 17분 | `attendance-sync` 구글 출석부의 이번 달·지난달 출석을 `attendance_marks`로 옮김 (말씀왕 출석 보너스) |
 
 각 작업은 `job_runs`에 기록해 같은 날 두 번 실행돼도 한 번만 보냅니다. 실제로 보내지 않고 대상만 보려면 `select * from remind_unread(true)` 처럼 `true`를 넘기세요.
+
+## 말씀왕 출석 보너스 (0017_attendance_bonus.sql)
+
+말씀왕 = (1인 평균 읽은 장 + 1인 평균 공유 + 1인 평균 출석 보너스) × 참여 비율
+
+- 토요교제·주일에 1번 출석할 때마다 2점 (`ATTEND_POINTS`, SQL의 `* 2`와 같이 바꿔야 함)
+- 출석 원본은 구글 출석부. 매시간 `attendance-sync`가 옮기고, 출석부에 표시된 날짜 중 오늘까지만 셉니다
+- 분반 평균은 분반 인원(편성표와 가입 학생 중 큰 수)으로 나눠서, 가입하지 않은 학생의 출석도 분반 점수에 들어갑니다
+- 참여 비율(한 달 4일 이상 읽기)은 그대로라, 읽기 없이 출석만으로는 점수가 생기지 않습니다
 
 ## 공부 목표와 열공왕 점수 (0010_study_goal.sql)
 - 열공왕 = (1인 평균 공부 시간 + 1인 평균 목표 보너스) × 참여 비율. 목표를 채운 날은 하루 0.5시간 보너스, 목표는 1시간부터 고를 수 있고 공부를 시작한 뒤에는 낮출 수 없다.

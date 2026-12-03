@@ -45,11 +45,11 @@ export const CLASSES: ClassGroup[] = [
 ];
 
 export const SCORES: ClassScore[] = [
-  { classId: 'g2fA', avgChapters: 70, avgShares: 15, avgStudyHours: 52, avgBonusHours: 3, participatingRead: 7, participatingStudy: 7, members: 8 },
-  { classId: 'g1mB', avgChapters: 90, avgShares: 5, avgStudyHours: 41, avgBonusHours: 1.5, participatingRead: 6, participatingStudy: 7, members: 10 },
-  { classId: 'g3mA', avgChapters: 40, avgShares: 10, avgStudyHours: 58, avgBonusHours: 2, participatingRead: 5, participatingStudy: 5, members: 5 },
-  { classId: 'g1fA', avgChapters: 55, avgShares: 8, avgStudyHours: 30, avgBonusHours: 0.5, participatingRead: 5, participatingStudy: 5, members: 7 },
-  { classId: 'g2mA', avgChapters: 48, avgShares: 6, avgStudyHours: 35, avgBonusHours: 1, participatingRead: 5, participatingStudy: 6, members: 9 },
+  { classId: 'g2fA', avgChapters: 70, avgShares: 15, avgStudyHours: 52, avgBonusHours: 3, avgAttendBonus: 4, participatingRead: 7, participatingStudy: 7, members: 8 },
+  { classId: 'g1mB', avgChapters: 90, avgShares: 5, avgStudyHours: 41, avgBonusHours: 1.5, avgAttendBonus: 6, participatingRead: 6, participatingStudy: 7, members: 10 },
+  { classId: 'g3mA', avgChapters: 40, avgShares: 10, avgStudyHours: 58, avgBonusHours: 2, avgAttendBonus: 3, participatingRead: 5, participatingStudy: 5, members: 5 },
+  { classId: 'g1fA', avgChapters: 55, avgShares: 8, avgStudyHours: 30, avgBonusHours: 0.5, avgAttendBonus: 5, participatingRead: 5, participatingStudy: 5, members: 7 },
+  { classId: 'g2mA', avgChapters: 48, avgShares: 6, avgStudyHours: 35, avgBonusHours: 1, avgAttendBonus: 2, participatingRead: 5, participatingStudy: 6, members: 9 },
 ];
 
 const p = (userid: string, name: string, classId: string, extra: Partial<Person> = {}): Person => ({ userid, name, classId, ...extra });

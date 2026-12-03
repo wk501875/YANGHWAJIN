@@ -49,6 +49,7 @@ export interface ClassScore {
   avgShares: number;
   avgStudyHours: number;
   avgBonusHours: number; // 목표를 채운 날의 보너스 (1인 평균)
+  avgAttendBonus?: number; // 출석 보너스: 토요교제·주일 1회 출석마다 2점 (1인 평균, 구글 출석부 기준)
   participatingRead: number;
   participatingStudy: number;
   members: number;

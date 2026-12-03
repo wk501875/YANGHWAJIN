@@ -139,7 +139,7 @@ export function Home() {
         {kind === 'word' && myClass && (
           <div className="small card-foot">
             한 명만 더 참여하면 <b className="blue">{fmt1(wordScoreWithOneMore(myClass))}점</b>으로 올라가요
-            <div className="tiny muted pt4">하루 1장부터 점수에 들어가요. 점수 = (1인 평균 읽은 장 + 공유) × 참여 비율, 한 달에 4일 이상 읽으면 참여예요.</div>
+            <div className="tiny muted pt4">하루 1장부터 점수에 들어가요. 점수 = (1인 평균 읽은 장 + 공유 + 출석 보너스) × 참여 비율. 토요교제·주일에 1번 출석할 때마다 2점이 더해지고, 한 달에 4일 이상 읽으면 참여예요.</div>
           </div>
         )}
         {kind === 'study' && <div className="tiny muted pt4">점수 = (1인 평균 공부 시간 + 목표 보너스) × 참여 비율</div>}

@@ -112,7 +112,7 @@ export function Admin() {
           <div key={g.id} className="stack" style={{ gap: 8, paddingBottom: 12, borderBottom: '1px solid var(--sunk)' }}>
             <div className="row between"><b>{g.title}</b><span className="tag blue">대기</span></div>
             <NameTag p={g.by} size={30} />
-            {g.photoUrls.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>{g.photoUrls.slice(0, 3).map((src) => <img key={src} src={src} alt="" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 10 }} />)}</div>}
+            {g.photoUrls.length > 0 && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>{g.photoUrls.slice(0, 3).map((src) => <img key={src} src={src} alt="" loading="lazy" decoding="async" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 10 }} />)}</div>}
             <div className="small"><b>참석</b> {g.gyoje?.attend}명 · <b>말씀</b> {g.gyoje?.word}</div>
             <div className="small" style={{ whiteSpace: 'pre-line' }}>{g.body}</div>
             <input className="input" placeholder="수정 요청 메모 (선택)" value={note[g.id] ?? ''} onChange={(e) => setNote({ ...note, [g.id]: e.target.value })} aria-label="수정 요청 메모" />

@@ -214,7 +214,7 @@ export function Board() {
         <section className="card stack">
           <div className="field">
             <label htmlFor="pr">기도제목 올리기</label>
-            <textarea id="pr" className="input" value={prayer} onChange={(e) => setPrayer(e.target.value)} placeholder="함께 기도해 주세요" />
+            <textarea id="pr" className="input" value={prayer} onChange={(e) => setPrayer(e.target.value)} placeholder="함께 기도해 주세요…" />
           </div>
           <label className="check small"><input type="checkbox" checked={anon} onChange={(e) => setAnon(e.target.checked)} /> 익명으로 (선생님만 볼 수 있어요)</label>
           <button className="btn" disabled={!prayer.trim()} onClick={async () => {

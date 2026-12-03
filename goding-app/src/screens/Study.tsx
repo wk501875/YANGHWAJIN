@@ -15,12 +15,17 @@ const hms = (sec: number) => {
 
 const goalText = (sec: number) => { const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); return `${h ? `${h}시간` : ''}${m ? ` ${m}분` : ''}`.trim(); };
 
+const noWeek: typeof data.weeklyStudy = async () => [];
+
 export function Study() {
   const { s, startStudy, pauseStudy, completeBlock, takeBreakBible, addExam, removeExam, setStudyGoal, toast } = useApp();
   const { studySec } = useDerived();
   const nav = useNavigate();
   const [, tick] = useState(0);
-  const [tab, setTab] = useState<'person' | 'class'>('person');
+  // 개인 순위는 선생님·관리자만 봐요. 학생에게는 분반 순위만 보여요 (DB도 학생에게 다른 학생 기록을 열지 않아요).
+  const staff = s.user!.role === 'teacher' || s.user!.role === 'admin';
+  const [pickedTab, setTab] = useState<'person' | 'class'>('person');
+  const tab = staff ? pickedTab : 'class';
   const [breakOpen, setBreakOpen] = useState(false);
   const [ex1, setEx1] = useState('');
   const [ex2, setEx2] = useState('');
@@ -42,7 +47,7 @@ export function Study() {
 
   const me = personOf(s.user!);
   const { data: live } = useRemote(data.studyingNow, [], [running]);
-  const { data: week } = useRemote(data.weeklyStudy, [], [running]);
+  const { data: week } = useRemote(staff ? data.weeklyStudy : noWeek, [], [running, staff]);
   const { data: scores } = useRemote(data.classScores, []);
   const { data: month } = useRemote(data.myStudyMonth, { days: 0, goalDays: 0, bonusHours: 0 }, [Math.floor(studySec / 600)]);
   const goal = s.study.goalSec;
@@ -109,12 +114,14 @@ export function Study() {
         ))}
       </section>
 
-      <div className="section-title">이번 주 순위</div>
+      <div className="section-title">{staff ? '이번 주 순위' : '분반 순위'}</div>
       <section className="card stack">
-        <div className="seg" role="group" aria-label="순위 종류">
-          <button aria-pressed={tab === 'person'} onClick={() => setTab('person')}>개인</button>
-          <button aria-pressed={tab === 'class'} onClick={() => setTab('class')}>분반</button>
-        </div>
+        {staff && (
+          <div className="seg" role="group" aria-label="순위 종류">
+            <button aria-pressed={tab === 'person'} onClick={() => setTab('person')}>개인 (선생님만)</button>
+            <button aria-pressed={tab === 'class'} onClick={() => setTab('class')}>분반</button>
+          </div>
+        )}
         <div>
           {tab === 'person'
             ? week.map(({ who, hours }, i) => (

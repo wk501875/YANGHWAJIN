@@ -35,6 +35,8 @@ export function Home() {
   const ranked = kind === 'word'
     ? rank(scores, wordScore, (x) => x.participatingRead).map((x) => [x.classId, wordScore(x)] as const)
     : rank(scores, studyScore, (x) => x.participatingStudy).map((x) => [x.classId, studyScore(x)] as const);
+  // Early in the month every class is at 0: a "1위 0.0점" list would be arbitrary, so explain instead.
+  const allZero = ranked.length > 0 && ranked.every(([, v]) => v === 0);
   const members = classNow.members;
   const readToday = classNow.done;
   const nextBadge = READ_BADGES.find((n) => n > streak);
@@ -127,7 +129,8 @@ export function Home() {
         {scoresErr && ranked.length === 0 && <div className="small" style={{ padding: '8px 0', color: 'var(--danger)' }}>순위를 불러오지 못했어요. <button className="linkbtn" onClick={reloadScores}>다시 시도</button></div>}
         {scoresLoading && ranked.length === 0 && !scoresErr && <div className="small muted" style={{ padding: '8px 0' }}>순위를 불러오는 중…</div>}
         {!scoresErr && !scoresLoading && ranked.length === 0 && <div className="small muted" style={{ padding: '8px 0' }}>이번 달 기록이 아직 없어요. 맥체인을 읽으면 순위가 생겨요.</div>}
-        {ranked.map(([id, score], i) => (
+        {!scoresErr && !scoresLoading && allZero && <div className="small muted" style={{ padding: '8px 0' }}>{kind === 'word' ? '한 달에 4일 이상 읽은 친구가 생기면 순위가 시작돼요.' : '한 달에 4일 이상(하루 10분 이상) 공부한 친구가 생기면 순위가 시작돼요.'}</div>}
+        {!allZero && ranked.map(([id, score], i) => (
           <div key={id} className={`rank-row ${id === u.classId ? 'mine' : ''}`}>
             <span className={`rank-no ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
             <span style={{ flex: 1 }}>{className(id)}{id === u.classId ? ' · 우리' : ''}</span>

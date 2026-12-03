@@ -20,9 +20,9 @@ export function wordScoreWithOneMore(s: ClassScore): number {
   return (s.avgChapters + s.avgShares) * (Math.min(s.members, s.participatingRead + 1) / s.members);
 }
 
-/** Ties go to the class with the higher participation ratio. */
+/** Ties go to the class with the higher participation ratio, then class id (same order as SQL class_ranking). */
 export function rank<T extends ClassScore>(list: T[], score: (s: T) => number, part: (s: T) => number): T[] {
-  return [...list].sort((a, b) => score(b) - score(a) || part(b) / b.members - part(a) / a.members);
+  return [...list].sort((a, b) => score(b) - score(a) || part(b) / b.members - part(a) / a.members || (a.classId < b.classId ? -1 : a.classId > b.classId ? 1 : 0));
 }
 
 export const fmt1 = (n: number) => n.toFixed(1);

@@ -99,7 +99,7 @@ export function ConfirmButton({ label, confirmLabel = '정말 할까요?', onCon
       type="button"
       className={className}
       aria-label={armed ? confirmLabel : ariaLabel}
-      style={armed ? { ...style, background: 'var(--danger)', color: '#fff' } : style}
+      style={armed ? { ...style, background: 'var(--danger-fill)', color: '#fff' } : style}
       onClick={() => {
         if (armed) { window.clearTimeout(timer.current); setArmed(false); onConfirm(); return; }
         setArmed(true);

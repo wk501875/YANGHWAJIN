@@ -166,7 +166,7 @@ export function Board() {
   const u = s.user!;
   const me = personOf(u);
   const staff = u.role === 'teacher' || u.role === 'admin';
-  const canNotice = u.role !== 'student';
+  const canNotice = staff;
   const [writing, setWriting] = useState(false);
   const [prayer, setPrayer, clearPrayer] = useDraft('board:prayer');
   const [anon, setAnon] = useState(false);

@@ -34,14 +34,14 @@ export function Calendar() {
             <div className="field"><label htmlFor="e1">시작</label><input id="e1" type="date" className="input" value={d1} onChange={(e) => setD1(e.target.value)} /></div>
             <div className="field"><label htmlFor="e2">끝 (선택)</label><input id="e2" type="date" className="input" value={d2} onChange={(e) => setD2(e.target.value)} /></div>
           </div>
-          <div className="row" style={{ gap: 8 }}>
-            <button className="btn" style={{ flex: 1 }} disabled={!title.trim() || !d1 || (!!d2 && d2 < d1)} onClick={add}>등록</button>
+          <div className="row g8">
+            <button className="btn f1" disabled={!title.trim() || !d1 || (!!d2 && d2 < d1)} onClick={add}>등록</button>
             <button className="btn grey" onClick={() => setAdding(false)}>취소</button>
           </div>
         </section>
       ) : <button className="btn soft full" onClick={() => setAdding(true)}>일정 등록 (교사)</button>)}
 
-      <section className="card" style={{ padding: '6px 20px' }}>
+      <section className="card list">
         {!list.loading && list.data.length === 0 && <div className="empty">앞으로 3개월 동안 등록된 일정이 없어요.</div>}
         {list.data.map((e, i) => {
           const d = new Date(`${e.date}T00:00:00`);
@@ -49,13 +49,13 @@ export function Calendar() {
           const head = month !== lastMonth; lastMonth = month;
           return (
             <div key={`${e.date}-${e.title}-${i}`}>
-              {head && <div className="tiny muted bold" style={{ padding: '14px 0 4px' }}>{month}</div>}
+              {head && <div className="tiny muted bold group-head">{month}</div>}
               <div className="list-row">
-                <div style={{ width: 44, textAlign: 'center' }}>
-                  <div className="mid num" style={{ fontSize: 22 }}>{d.getDate()}</div>
+                <div className="w44 center">
+                  <div className="mid num fs22">{d.getDate()}</div>
                   <div className="tiny muted">{WEEKDAYS[d.getDay()]}</div>
                 </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="f1 min0">
                   <div className="bold">{e.title}</div>
                   {e.endDate && <div className="tiny muted">~ {Number(e.endDate.slice(5, 7))}/{Number(e.endDate.slice(8))}</div>}
                 </div>
@@ -66,7 +66,7 @@ export function Calendar() {
           );
         })}
       </section>
-      <p className="tiny muted" style={{ margin: '0 6px' }}>고등부 일정은 선생님이 등록하고, 교회 일정은 일산교회 홈페이지(중고등부·교회 전체), 선교회 일정은 일산교회에서 열리는 집회를 보여 줘요.</p>
+      <p className="tiny muted hint">고등부 일정은 선생님이 등록하고, 교회 일정은 일산교회 홈페이지(중고등부·교회 전체), 선교회 일정은 일산교회에서 열리는 집회를 보여 줘요.</p>
     </main>
   );
 }

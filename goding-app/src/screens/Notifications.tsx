@@ -33,22 +33,22 @@ export function Notifications() {
     <main className="page">
       <PageHead back title="알림" />
       <section className="card row between">
-        <div style={{ minWidth: 0 }}>
+        <div className="min0">
           <div className="bold">휴대폰 알림</div>
           <div className="tiny muted">{!data.pushSupported() ? '아이폰은 홈 화면에 추가한 뒤 켤 수 있어요' : push ? '이 폰으로 알림을 받고 있어요' : '공지, 답장, 승인 소식을 폰으로 받아요'}</div>
         </div>
         <button className={`btn sm ${push ? 'grey' : ''}`} disabled={busy || push === null || !data.pushSupported()} onClick={togglePush}>{push ? '끄기' : '켜기'}</button>
       </section>
 
-      <section className="card" style={{ padding: '6px 20px' }}>
+      <section className="card list">
         {!list.loading && list.data.length === 0 && <div className="empty">아직 알림이 없어요.</div>}
         {list.data.map((n) => (
-          <button key={n.id} className="list-row" style={{ border: 0, background: 'none', width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit', alignItems: 'flex-start' }}
+          <button key={n.id} className="list-row row-btn items-start"
             onClick={() => n.link && nav(n.link)}>
-            <span style={{ width: 8, height: 8, borderRadius: 4, marginTop: 7, flex: 'none', background: n.read ? 'transparent' : 'var(--accent)' }} aria-label={n.read ? undefined : '새 알림'} />
-            <span style={{ flex: 1, minWidth: 0 }}>
+            <span className={`unread-dot ${n.read ? '' : 'on'}`} aria-label={n.read ? undefined : '새 알림'} />
+            <span className="f1 min0">
               <span className="bold">{n.title}</span>
-              {n.body && <span className="small muted" style={{ display: 'block' }}>{n.body}</span>}
+              {n.body && <span className="small muted block">{n.body}</span>}
               <span className="tiny muted">{timeAgo(n.at)}</span>
             </span>
             {n.link && <Icon name="next" size={18} />}

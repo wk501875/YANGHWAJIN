@@ -14,10 +14,10 @@ const TABS: Array<[BoardKind, string]> = [['notice', '공지'], ['gyoje', '교�
 function Photos({ urls, n }: { urls: string[]; n: number }) {
   if (!n) return null;
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(n, 3)}, minmax(0, 1fr))`, gap: 6 }}>
+    <div className="thumbs" style={{ gridTemplateColumns: `repeat(${Math.min(n, 3)}, minmax(0, 1fr))` }}>
       {Array.from({ length: Math.min(n, 3) }, (_, i) => urls[i]
-        ? <img key={i} src={urls[i]} alt={`사진 ${i + 1}`} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 12, display: 'block' }} />
-        : <div key={i} style={{ aspectRatio: '1', borderRadius: 12, background: 'var(--sunk)', display: 'grid', placeItems: 'center', color: 'var(--faint)' }}><Icon name="photo" /></div>)}
+        ? <img key={i} src={urls[i]} alt={`사진 ${i + 1}`} className="thumb" />
+        : <div key={i} className="thumb empty"><Icon name="photo" /></div>)}
     </div>
   );
 }
@@ -29,14 +29,14 @@ function ReadSheet({ post, onClose }: { post: BoardPost; onClose: () => void }) 
   const unread = list.data.filter((r) => !r.read);
   const [busy, setBusy] = useState(false);
   return (
-    <div className="stack" style={{ gap: 10 }}>
+    <div className="stack g10">
       <div className="bold">{post.title ?? '공지'} · 읽음 확인</div>
       <div className="small muted">앱에 가입한 학생 기준이에요. {list.loading ? '불러오는 중…' : `${list.data.length - unread.length}/${list.data.length}명이 읽었어요.`}</div>
-      {list.error && <div className="small" style={{ color: 'var(--danger)' }}>{list.error}</div>}
+      {list.error && <div className="small danger">{list.error}</div>}
       {unread.length > 0 && (
         <>
           <div className="tiny muted bold">아직 안 읽은 학생 {unread.length}명</div>
-          <div style={{ maxHeight: 260, overflowY: 'auto' }}>
+          <div className="scroll-box">
             {unread.map((r) => { const n = nameLabel(r.who); return <div key={r.who.userid} className="list-row"><span className="name">{n.main}</span>{n.sub && <span className="name-sub"> · {n.sub}</span>}</div>; })}
           </div>
           <ConfirmButton className="btn full" label={`안 읽은 ${unread.length}명에게 다시 알리기`} confirmLabel="정말 보낼까요? 한 번 더 누르세요" onConfirm={() => {
@@ -62,27 +62,27 @@ function PostCard({ post, staff, reload, readInfo }: { post: BoardPost; staff: b
   const act = (p: Promise<unknown>, ok?: string) => p.then(() => { if (ok) toast(ok); reload(); }).catch((e) => toast(e.message));
 
   return (
-    <article className="card stack" style={{ gap: 10 }}>
-      <div className="row between" style={{ alignItems: 'flex-start' }}>
+    <article className="card stack g10">
+      <div className="row between items-start">
         <NameTag p={post.by} meta={post.gyoje ? `${post.gyoje.date.slice(5).replace('-', '/')} 토요교제` : post.prayer ? `${post.prayer.source} · ${timeAgo(post.at)}` : timeAgo(post.at)} />
         {(post.mine || staff) && <button className="circle-btn" onClick={() => setMenu(true)} aria-label="더보기"><Icon name="more" size={20} /></button>}
         {!post.mine && !staff && <ConfirmButton label="신고" confirmLabel="신고할까요?" onConfirm={() => act(data.report({ postId: post.id }), '신고했어요. 선생님이 확인할게요')} />}
       </div>
       {post.prayerFor && <div className="tiny muted">기도 부탁 · <b>{post.prayerFor}</b></div>}
-      {post.title && post.kind !== 'gyoje' && <div className="bold" style={{ fontSize: 16 }}>{post.title}</div>}
+      {post.title && post.kind !== 'gyoje' && <div className="bold fs16">{post.title}</div>}
       <Photos urls={post.photoUrls} n={post.photos ?? 0} />
       {post.gyoje && <div className="small"><b>참석</b> {post.gyoje.attend}명 · <b>말씀</b> {post.gyoje.word}</div>}
       {editing !== null ? (
-        <div className="stack" style={{ gap: 8 }}>
+        <div className="stack g8">
           <textarea className="input" value={editing} onChange={(e) => setEditing(e.target.value)} aria-label="글 고치기" />
-          <div className="row" style={{ gap: 8 }}>
+          <div className="row g8">
             <button className="btn sm" onClick={() => { void act(data.editPost(post.id, editing), '고쳤어요'); setEditing(null); }}>저장</button>
             <button className="btn grey sm" onClick={() => setEditing(null)}>취소</button>
           </div>
         </div>
-      ) : <div style={{ whiteSpace: 'pre-line' }}>{post.body}</div>}
+      ) : <div className="pre-line">{post.body}</div>}
 
-      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+      <div className="row g8 wrap">
         <button className="react" aria-pressed={post.reacted} onClick={() => act(data.toggleReaction(post.id, !post.reacted))}>
           <Icon name={post.kind === 'prayer' ? 'pray' : 'heart'} /> {post.kind === 'prayer' ? '기도할게요' : post.kind === 'notice' ? '아멘' : '좋아요'} {post.likes}
         </button>
@@ -94,13 +94,13 @@ function PostCard({ post, staff, reload, readInfo }: { post: BoardPost; staff: b
       {post.kind === 'gyoje' && <span className="tiny muted">{post.jbchPosted ? '깨사모 중고등부 게시판에도 올라갔어요.' : '깨사모 게시판 게시를 기다리는 중이에요.'}</span>}
 
       {(open || post.comments.length > 0) && post.kind !== 'notice' && (
-        <div className="stack" style={{ gap: 6 }}>
+        <div className="stack g6">
           {post.comments.map((c) => (
-            <div key={c.id} className="small" style={{ background: 'var(--sunk)', borderRadius: 12, padding: '8px 12px' }}>
+            <div key={c.id} className="small callout tight">
               <div className="row between">
-                <span><b>{c.ext ? c.by.name : nameLabel(c.by).main}</b>{c.ext && <span className="tag" style={{ marginLeft: 6 }}>깨사모</span>} <span className="muted tiny">· {timeAgo(c.at)}</span></span>
+                <span><b>{c.ext ? c.by.name : nameLabel(c.by).main}</b>{c.ext && <span className="tag ml6">깨사모</span>} <span className="muted tiny">· {timeAgo(c.at)}</span></span>
                 {(c.by.userid === me.userid || staff)
-                  ? <ConfirmButton className="linkbtn" label="삭제" confirmLabel="정말 삭제" style={{ borderRadius: 10 }} onConfirm={() => act(data.deleteComment(c.id), '댓글을 지웠어요')} />
+                  ? <ConfirmButton className="linkbtn" label="삭제" confirmLabel="정말 삭제" onConfirm={() => act(data.deleteComment(c.id), '댓글을 지웠어요')} />
                   : <ConfirmButton className="linkbtn" label="신고" confirmLabel="신고할까요?" onConfirm={() => act(data.report({ commentId: c.id }), '신고했어요')} />}
               </div>
               <div>{c.text}</div>
@@ -119,7 +119,7 @@ function PostCard({ post, staff, reload, readInfo }: { post: BoardPost; staff: b
       )}
 
       <Sheet open={menu} onClose={() => setMenu(false)} label="글 메뉴">
-        <div className="stack" style={{ gap: 8 }}>
+        <div className="stack g8">
           {post.mine && post.kind !== 'gyoje' && <button className="btn grey full" onClick={() => { setEditing(post.body); setMenu(false); }}>고치기</button>}
           {post.mine && post.kind === 'prayer' && (
             <button className="btn grey full" onClick={() => { void act(data.setAnswered(post.id, !post.prayer?.answered), post.prayer?.answered ? '응답 표시를 뺐어요' : '응답됐어요로 바꿨어요'); setMenu(false); }}>
@@ -127,7 +127,7 @@ function PostCard({ post, staff, reload, readInfo }: { post: BoardPost; staff: b
             </button>
           )}
           {staff && !post.mine && <button className="btn grey full" onClick={() => { void act(data.hidePost(post.id), '글을 숨겼어요'); setMenu(false); }}>숨기기 (교사)</button>}
-          <ConfirmButton className="btn full" style={{ background: 'var(--danger-fill)', color: '#fff' }} label="삭제" confirmLabel="정말 삭제할까요? 한 번 더 누르세요" onConfirm={() => { void act(data.deletePost(post.id), '글을 지웠어요'); setMenu(false); }} />
+          <ConfirmButton className="btn full danger-fill" label="삭제" confirmLabel="정말 삭제할까요? 한 번 더 누르세요" onConfirm={() => { void act(data.deletePost(post.id), '글을 지웠어요'); setMenu(false); }} />
           <button className="btn soft full" onClick={() => setMenu(false)}>닫기</button>
         </div>
       </Sheet>
@@ -202,10 +202,10 @@ export function Board() {
       {tab === 'class' && staff && (writing ? <Composer kind="class" onDone={() => { setWriting(false); posts.reload(); }} /> : <button className="btn soft full" onClick={() => setWriting(true)}><Icon name="photo" /> 분반 활동 올리기</button>)}
       {tab === 'gyoje' && u.role === 'officer' && <Link to="/gyoje/write" className="btn full"><Icon name="pen" /> 이번 주 교제록 쓰기</Link>}
       {tab === 'gyoje' && pending.data.map((g) => (
-        <div key={g.id} className="card flat stack" style={{ gap: 6 }}>
-          <span className={`tag ${g.gyoje?.status === 'revise' ? 'red' : 'blue'}`} style={{ alignSelf: 'flex-start' }}>{g.gyoje?.status === 'revise' ? '수정 요청됨' : '교사 승인 대기'}</span>
+        <div key={g.id} className="card flat stack g6">
+          <span className={`tag ${g.gyoje?.status === 'revise' ? 'red' : 'blue'} self-start`}>{g.gyoje?.status === 'revise' ? '수정 요청됨' : '교사 승인 대기'}</span>
           <div className="small">{g.title} · {g.by.name}</div>
-          {g.note && <div className="small" style={{ color: 'var(--danger)' }}>선생님 메모: {g.note}</div>}
+          {g.note && <div className="small danger">선생님 메모: {g.note}</div>}
           <div className="tiny muted">{staff ? '더보기 › 관리자 홈에서 승인할 수 있어요.' : '선생님이 승인하면 앱과 깨사모 게시판에 올라가요.'}</div>
         </div>
       ))}
@@ -228,23 +228,23 @@ export function Board() {
       )}
 
       {tab === 'prayer' && !staff && myAnon.length > 0 && (
-        <section className="card stack" style={{ gap: 8 }}>
+        <section className="card stack g8">
           <div className="row between"><h3>내 익명 기도제목</h3><span className="tag">나와 선생님만</span></div>
           {myAnon.map((a) => (
-            <div key={a.id} className="stack" style={{ gap: 4, background: 'var(--sunk)', borderRadius: 12, padding: '10px 12px' }}>
+            <div key={a.id} className="stack g4 callout">
               <span className="small">{a.text}</span>
-              {a.reply ? <span className="small" style={{ color: 'var(--accent)' }}><b>선생님 답장</b> · {a.reply}</span> : <span className="tiny muted">답장을 기다리는 중이에요</span>}
+              {a.reply ? <span className="small blue"><b>선생님 답장</b> · {a.reply}</span> : <span className="tiny muted">답장을 기다리는 중이에요</span>}
             </div>
           ))}
         </section>
       )}
 
       {tab === 'prayer' && staff && anonList.data.length > 0 && (
-        <section className="card stack" style={{ boxShadow: 'inset 0 0 0 1.5px var(--accent)' }}>
+        <section className="card stack outlined">
           <div className="row between"><h3>익명 기도제목</h3><span className="tag blue">교사만 보기</span></div>
           {anonList.data.map((a) => (
-            <div key={a.id} className="stack" style={{ gap: 6 }}>
-              <div style={{ background: 'var(--sunk)', borderRadius: 12, padding: '10px 12px' }}>{a.text}<div className="tiny muted">작성자: {a.by.name} · {timeAgo(a.at)}</div></div>
+            <div key={a.id} className="stack g6">
+              <div className="callout">{a.text}<div className="tiny muted">작성자: {a.by.name} · {timeAgo(a.at)}</div></div>
               {a.reply ? <div className="small"><b>보낸 답장</b> {a.reply}</div> : (
                 <form className="row" onSubmit={async (e) => { e.preventDefault(); const r = replies[a.id]?.trim(); if (r) { try { await data.replyAnon(a.id, r); toast('학생에게 답장을 보냈어요'); anonList.reload(); } catch (x) { toast(x instanceof Error ? x.message : '보내지 못했어요'); } } }}>
                   <input className="input" placeholder="학생에게 답장" value={replies[a.id] ?? ''} onChange={(e) => setReplies({ ...replies, [a.id]: e.target.value })} aria-label="답장" />
@@ -256,7 +256,7 @@ export function Board() {
         </section>
       )}
 
-      {posts.error && <div className="card small" style={{ color: 'var(--danger)' }}>{posts.error}</div>}
+      {posts.error && <div className="card small danger">{posts.error}</div>}
       {!posts.loading && posts.data.length === 0 && !posts.error && <div className="empty">아직 글이 없어요.</div>}
       {posts.data.map((p) => <PostCard key={p.id} post={p} staff={staff} reload={posts.reload} readInfo={readInfo.data[p.id]} />)}
     </main>

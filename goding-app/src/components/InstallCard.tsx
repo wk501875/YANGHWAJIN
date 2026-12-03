@@ -26,7 +26,7 @@ export function InstallCard() {
   }
 
   return (
-    <section className="card stack" style={{ gap: 10 }}>
+    <section className="card stack g10">
       <div className="row between">
         <h3>홈 화면에 추가하기</h3>
         <button className="btn grey sm" onClick={dismissInstall}>닫기</button>
@@ -37,13 +37,13 @@ export function InstallCard() {
       <Sheet open={open} onClose={() => setOpen(false)} label="홈 화면에 추가하는 방법">
         <h2 className="title">홈 화면에 추가하는 방법</h2>
         {isIOS() ? (
-          <ol className="stack" style={{ margin: 0, paddingLeft: 20, gap: 8 }}>
+          <ol className="stack g8 list">
             <li><b>Safari</b>로 이 페이지를 열어요 (카카오톡 안에서 열었다면 오른쪽 아래 <b>Safari로 열기</b>)</li>
             <li>아래쪽 가운데 <b>공유 버튼</b>(네모에서 화살표가 올라오는 모양)을 눌러요</li>
             <li>목록을 내려서 <b>홈 화면에 추가</b>를 누르고, 오른쪽 위 <b>추가</b></li>
           </ol>
         ) : (
-          <ol className="stack" style={{ margin: 0, paddingLeft: 20, gap: 8 }}>
+          <ol className="stack g8 list">
             <li><b>Chrome</b>으로 이 페이지를 열어요 (카카오톡 안에서 열었다면 <b>다른 브라우저로 열기</b>)</li>
             <li>오른쪽 위 <b>⋮</b> 메뉴를 눌러요</li>
             <li><b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누르고 <b>추가</b></li>

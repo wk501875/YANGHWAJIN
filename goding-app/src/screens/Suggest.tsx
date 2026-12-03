@@ -30,21 +30,21 @@ export function Suggest() {
       </section>
       {!list.loading && list.data.length === 0 && <div className="empty">아직 건의가 없어요. 첫 건의를 남겨 주세요.</div>}
       {list.data.map((x) => (
-        <article key={x.id} className="card stack" style={{ gap: 10 }}>
+        <article key={x.id} className="card stack g10">
           <div className="row between"><span className="bold">{x.title}</span><span className={`tag ${STATUS[x.status][1]}`}>{STATUS[x.status][0]}</span></div>
           <NameTag p={x.by} size={28} />
           {x.reason && <div className="small muted">{x.reason}</div>}
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <div className="row g8 wrap">
             <button className="react" aria-pressed={x.liked} onClick={() => run(data.likeSuggestion(x.id, !x.liked))}><Icon name="heart" /> 공감 {x.likes}</button>
             {x.mine && x.status === 'new' && <ConfirmButton className="react" label="삭제" confirmLabel="정말 삭제" onConfirm={() => run(data.deleteSuggestion(x.id), '건의를 지웠어요')} />}
           </div>
           {isTeacher && (
-            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              <select className="input" style={{ width: 'auto' }} aria-label="상태 바꾸기" value={x.status}
+            <div className="row g8 wrap">
+              <select className="input w-auto" aria-label="상태 바꾸기" value={x.status}
                 onChange={(e) => run(data.setSuggestionStatus(x.id, e.target.value as Suggestion['status'], reason[x.id] || x.reason), '상태를 바꿨어요')}>
                 {Object.entries(STATUS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}
               </select>
-              <input className="input" style={{ flex: 1, minWidth: 140 }} placeholder="학생에게 보일 한 줄 (선택)" value={reason[x.id] ?? x.reason ?? ''} onChange={(e) => setReason({ ...reason, [x.id]: e.target.value })}
+              <input className="input f1 minw140" placeholder="학생에게 보일 한 줄 (선택)" value={reason[x.id] ?? x.reason ?? ''} onChange={(e) => setReason({ ...reason, [x.id]: e.target.value })}
                 onBlur={() => reason[x.id] !== undefined && reason[x.id] !== (x.reason ?? '') && run(data.setSuggestionStatus(x.id, x.status, reason[x.id]))} aria-label="이유" />
             </div>
           )}

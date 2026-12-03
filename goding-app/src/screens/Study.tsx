@@ -58,31 +58,31 @@ export function Study() {
     <main className="page">
       <div className="topbar"><span className="title">공부</span><span className="small muted">1시간마다 쉬는 시간 권장</span></div>
 
-      <section className="card stack" style={{ gap: 14 }}>
+      <section className="card stack g14">
         <span className="label">{running ? '공부 중' : '오늘 공부한 시간'}</span>
         {s.study.breakDue && <button className="btn soft" onClick={() => setBreakOpen(true)}>3시간 연속 공부 완료 · 쉬는 시간 열기</button>}
         {!s.study.breakDue && blockSec >= STUDY_BREAK_SEC && <button className="btn soft" onClick={() => { pauseStudy(); setBreakOpen(true); }}>1시간 넘게 공부했어요 · 쉬는 시간에 성경 읽기</button>}
         {s.study.resumePending && !s.study.breakDue && <button className="btn soft" onClick={() => startStudy()}>쉬는 시간 끝 · 공부 이어 하기</button>}
-        <span className="num" style={{ fontSize: 48, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1 }}>{hms(studySec)}</span>
-        <div className="stack" style={{ gap: 6 }}>
+        <span className="num timer-num">{hms(studySec)}</span>
+        <div className="stack g6">
           <div className="bar"><i style={{ width: `${(Math.min(blockSec, STUDY_BLOCK_SEC) / STUDY_BLOCK_SEC) * 100}%` }} /></div>
           <div className="row between tiny muted"><span>이어서 {Math.floor(blockSec / 60)}분</span><span>{s.study.breakDue ? '성경을 읽고 이어서 시작해요' : '화면이 꺼져도 3시간까지는 세요'}</span></div>
         </div>
-        <div className="row" style={{ gap: 8 }}>
-          <button className="btn" style={{ flex: 1 }} disabled={!!s.study.breakDue} onClick={() => (running ? pauseStudy() : startStudy())}>
+        <div className="row g8">
+          <button className="btn f1" disabled={!!s.study.breakDue} onClick={() => (running ? pauseStudy() : startStudy())}>
             <Icon name={running ? 'pause' : 'play'} /> {running ? '잠깐 멈추기' : '공부 시작'}
           </button>
           <button className="btn grey" onClick={() => { pauseStudy(); setBreakOpen(true); }}>쉬는 시간 보기</button>
         </div>
       </section>
 
-      <section className="card stack" style={{ gap: 12 }}>
+      <section className="card stack g12">
         <div className="row between">
           <span className="label">오늘 목표</span>
           {goal && <span className={`tag ${reached ? 'blue' : ''}`}>{reached ? `달성 · 보너스 +${GOAL_BONUS_HOURS}시간` : `${goalText(goal)} 목표`}</span>}
         </div>
         {goal && (
-          <div className="stack" style={{ gap: 6 }}>
+          <div className="stack g6">
             <div className="bar"><i style={{ width: `${Math.min(1, studySec / goal) * 100}%` }} /></div>
             <div className="row between tiny muted">
               <span>{reached ? '오늘 목표를 채웠어요' : `${goalText(Math.max(60, Math.ceil((goal - studySec) / 60) * 60))} 남았어요`}</span>
@@ -90,7 +90,7 @@ export function Study() {
             </div>
           </div>
         )}
-        <div className="chips" role="group" aria-label="공부 목표 시간" style={{ flexWrap: 'wrap' }}>
+        <div className="chips wrap" role="group" aria-label="공부 목표 시간">
           {GOAL_CHOICES_SEC.map((sec) => (
             <button key={sec} className="chip" aria-pressed={goal === sec} onClick={() => pickGoal(sec)}>{goalText(sec)}</button>
           ))}
@@ -102,10 +102,10 @@ export function Study() {
       </section>
 
       <section className="card">
-        <div className="card-head"><h3><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--good)', marginRight: 8 }} />지금 공부 중 {others.length + (running ? 1 : 0)}명</h3></div>
-        {running && <div className="list-row"><NameTag p={me} size={34} /><span className="num muted small" style={{ marginLeft: 'auto' }}>{Math.floor(studySec / 60)}분</span></div>}
+        <div className="card-head"><h3><span className="dot good" />지금 공부 중 {others.length + (running ? 1 : 0)}명</h3></div>
+        {running && <div className="list-row"><NameTag p={me} size={34} /><span className="num muted small ml-auto">{Math.floor(studySec / 60)}분</span></div>}
         {others.map(({ who, minutes }) => (
-          <div key={who.userid} className="list-row"><NameTag p={who} size={34} /><span className="num muted small" style={{ marginLeft: 'auto' }}>{Math.floor(minutes / 60)}:{String(minutes % 60).padStart(2, '0')}</span></div>
+          <div key={who.userid} className="list-row"><NameTag p={who} size={34} /><span className="num muted small ml-auto">{Math.floor(minutes / 60)}:{String(minutes % 60).padStart(2, '0')}</span></div>
         ))}
       </section>
 
@@ -119,20 +119,20 @@ export function Study() {
           {tab === 'person'
             ? week.map(({ who, hours }, i) => (
               <div key={who.userid} className="list-row">
-                <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--muted)' }}>{i + 1}</span>
-                <NameTag p={who} size={32} /><span className="num" style={{ marginLeft: 'auto' }}>{hours}시간</span>
+                <span className={`num rank-no ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
+                <NameTag p={who} size={32} /><span className="num ml-auto">{hours}시간</span>
               </div>))
             : rank(scores, studyScore, (x) => x.participatingStudy).map((c, i) => (
-              <div key={c.classId} className="list-row" style={{ fontWeight: c.classId === s.user!.classId ? 700 : 400 }}>
-                <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--muted)' }}>{i + 1}</span>
-                <span style={{ flex: 1 }}>{className(c.classId)}</span>
+              <div key={c.classId} className={`list-row ${c.classId === s.user!.classId ? 'bold' : ''}`}>
+                <span className={`num rank-no ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
+                <span className="f1">{className(c.classId)}</span>
                 <span className="small muted num">평균 {c.avgStudyHours}h{c.avgBonusHours > 0 ? ` +${c.avgBonusHours}` : ''} · 참여 {c.participatingStudy}/{c.members}</span>
-                <span className="num" style={{ width: 54, textAlign: 'right' }}>{fmt1(studyScore(c))}</span>
+                <span className="num w54 right">{fmt1(studyScore(c))}</span>
               </div>))}
         </div>
       </section>
 
-      <span className="tiny muted" style={{ padding: '0 4px' }}>분반 점수 = (1인 평균 공부 시간 + 목표 보너스) × 참여 비율 · 하루 {STUDY_DAY_MIN_SEC / 60}분 이상 공부한 날이 한 달에 4일 이상이면 참여예요.</span>
+      <span className="tiny muted px4">분반 점수 = (1인 평균 공부 시간 + 목표 보너스) × 참여 비율 · 하루 {STUDY_DAY_MIN_SEC / 60}분 이상 공부한 날이 한 달에 4일 이상이면 참여예요.</span>
 
       <div className="section-title">시험 기간</div>
       <section className="card stack">
@@ -152,13 +152,13 @@ export function Study() {
 
       <Sheet open={breakOpen} onClose={() => setBreakOpen(false)} label="쉬는 시간">
         <h2 className="title">쉬는 시간이에요</h2>
-        <div style={{ background: 'var(--sunk)', borderRadius: 16, padding: 18, fontSize: 16 }}>
+        <div className="callout lg">
           오늘 맥체인 {verse.ref}을 펼쳐 볼까요?
         </div>
         <button className="btn full" onClick={() => { takeBreakBible(); setBreakOpen(false); nav('/bible'); }}>
           <Icon name="book" /> 성경 열기
         </button>
-        <p className="tiny muted" style={{ margin: 0 }}>성경을 읽고 나면 화면 아래 "공부 이어 하기"를 눌러 이어서 시작하세요.</p>
+        <p className="tiny muted m0">성경을 읽고 나면 화면 아래 "공부 이어 하기"를 눌러 이어서 시작하세요.</p>
       </Sheet>
     </main>
   );

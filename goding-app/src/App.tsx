@@ -65,7 +65,7 @@ function DemoBar() {
   return (
     <div className="demo-bar">
       <b>개발 모드</b><span>예시 데이터</span>
-      <label style={{ marginLeft: 'auto' }}>
+      <label className="ml-auto">
         <span className="sr">역할 </span>
         <select value={s.user.role} onChange={(e) => demoRole(e.target.value as Role)} aria-label="보기 역할">
           <option value="student">학생</option>
@@ -124,7 +124,7 @@ function OfflineBar() {
   }, []);
   if (online) return null;
   return (
-    <div role="status" style={{ position: 'sticky', top: 0, zIndex: 30, background: 'var(--inv)', color: 'var(--inv-fg)', fontSize: 13, padding: '8px 16px', textAlign: 'center' }}>
+    <div role="status" className="offline-bar">
       인터넷이 연결되지 않았어요. 읽은 기록은 연결되면 자동으로 저장돼요.
     </div>
   );
@@ -170,16 +170,16 @@ function ResumeBar() {
   const due = !!s.study.breakDue;
   if ((!due && !s.study.resumePending) || loc.pathname === '/study') return null;
   return (
-    <div style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 76px)', zIndex: 25, padding: '0 16px' }}>
-      <div className="row" style={{ maxWidth: 448, margin: '0 auto', background: 'var(--inv)', color: 'var(--inv-fg)', borderRadius: 16, padding: '10px 10px 10px 16px', gap: 8 }}>
+    <div className="resume-wrap">
+      <div className="row resume-bar">
         {due ? (
           <>
-            <span className="small" style={{ flex: 1 }}>3시간 연속 공부 완료! 성경을 읽고 쉬어요.</span>
+            <span className="small f1">3시간 연속 공부 완료! 성경을 읽고 쉬어요.</span>
             <button className="btn sm" onClick={() => nav('/study')}>쉬는 시간 열기</button>
           </>
         ) : (
           <>
-            <span className="small" style={{ flex: 1 }}>쉬는 시간 끝! 공부를 이어 할까요?</span>
+            <span className="small f1">쉬는 시간 끝! 공부를 이어 할까요?</span>
             <button className="btn sm" onClick={() => { resumeStudy(); nav('/study'); }}>공부 이어 하기</button>
             <button className="btn sm grey" onClick={dismissResume} aria-label="닫기">나중에</button>
           </>

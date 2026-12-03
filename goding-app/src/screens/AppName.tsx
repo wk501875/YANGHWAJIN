@@ -17,7 +17,7 @@ export function AppName() {
   return (
     <main className="page">
       <PageHead back title="앱 이름 정하기" />
-      <section className="card stack" style={{ gap: 6 }}>
+      <section className="card stack g6">
         <span className="small muted">후보 제출 → 결선 투표 → 주일 발표</span>
         <span className="display">우리 앱의 이름을 지어 주세요</span>
       </section>
@@ -36,12 +36,12 @@ export function AppName() {
         {list.data.names.map((x) => {
           const voted = list.data.myVote === x.id;
           return (
-            <div key={x.id} className="stack" style={{ gap: 6, paddingBottom: 12, borderBottom: '1px solid var(--sunk)' }}>
+            <div key={x.id} className="stack g6 divided">
               <div className="row between">
-                <div><div className="bold" style={{ fontSize: 18 }}>{x.name}</div><div className="small muted">{x.why}</div></div>
+                <div><div className="bold fs18">{x.name}</div><div className="small muted">{x.why}</div></div>
                 <button className={`btn sm ${voted ? '' : 'soft'}`} onClick={() => run(data.vote(voted ? null : x.id))}>{voted ? '투표함' : '투표'}</button>
               </div>
-              <div className="row"><div className="bar" style={{ flex: 1 }}><i style={{ width: `${total ? (x.votes / total) * 100 : 0}%` }} /></div><span className="small num" style={{ width: 40, textAlign: 'right' }}>{x.votes}표</span></div>
+              <div className="row"><div className="bar f1"><i style={{ width: `${total ? (x.votes / total) * 100 : 0}%` }} /></div><span className="small num w40 right">{x.votes}표</span></div>
               <NameTag p={x.by} size={24} />
             </div>
           );

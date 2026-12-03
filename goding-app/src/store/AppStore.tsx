@@ -205,15 +205,15 @@ export function useDerived() {
   const { s } = useApp();
   const k = today();
   const doneToday = s.readDone[k]?.length ?? 0;
-  // Streak: the base (days carried over from before local records) plus consecutive full days
+  // Streak: the base (days carried over from before local records) plus consecutive days with at least one chapter read
   // counted back from today, or from yesterday while today is unfinished. Exam days never break it.
   let streak = s.streakBase;
   const d = new Date();
-  if (doneToday < 4) d.setDate(d.getDate() - 1);
+  if (doneToday < 1) d.setDate(d.getDate() - 1);
   for (let i = 0; i < 400; i++) {
     const key = dateKey(d);
     const inExam = s.exams.some((e) => key >= e.start && key <= e.end);
-    if ((s.readDone[key]?.length ?? 0) < 4 && !inExam) break;
+    if ((s.readDone[key]?.length ?? 0) < 1 && !inExam) break;
     streak++;
     d.setDate(d.getDate() - 1);
   }

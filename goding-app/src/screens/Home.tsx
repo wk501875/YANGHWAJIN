@@ -71,6 +71,7 @@ export function Home() {
           {chapters.map((c, i) => <span key={c.ref} className={doneIdx.includes(i) ? 'on' : ''} />)}
         </div>
         <div className="small muted">
+          {doneToday === 0 && '하루 1장만 읽어도 분반 점수와 연속 읽기에 들어가요. '}
           {next === -1 ? '오늘 4장을 모두 읽었어요' : <>다음 읽을 장 · <b style={{ color: 'var(--ink)', fontWeight: 600 }}>{chapters[next].ref}</b></>}
         </div>
         <button className="btn full" onClick={() => nav(next === -1 ? '/bible' : `/read/${next}`)}>
@@ -136,6 +137,7 @@ export function Home() {
         {kind === 'word' && myClass && (
           <div className="small" style={{ color: 'var(--ink-2)', borderTop: '1px solid var(--sunk)', paddingTop: 12, marginTop: 4 }}>
             한 명만 더 참여하면 <b className="blue">{fmt1(wordScoreWithOneMore(myClass))}점</b>으로 올라가요
+            <div className="tiny muted" style={{ paddingTop: 4 }}>하루 1장부터 점수에 들어가요. 점수 = (1인 평균 읽은 장 + 공유) × 참여 비율, 한 달에 4일 이상 읽으면 참여예요.</div>
           </div>
         )}
         {kind === 'study' && <div className="tiny muted" style={{ paddingTop: 4 }}>점수 = 1인 평균 공부 시간 × 참여 비율</div>}

@@ -27,10 +27,8 @@ const M = {
 };
 const MOCK_ME: Person = { userid: 'demo', name: '나', classId: 'g1mB', role: 'student' };
 const nid = () => Math.random().toString(36).slice(2);
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+/** Study days follow Korean time (the server's day), whatever time zone the phone is set to. */
+const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
 async function uid(): Promise<string> {
   // The session is kept on the phone, so this works without a connection.

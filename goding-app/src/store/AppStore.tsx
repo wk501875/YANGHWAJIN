@@ -9,7 +9,8 @@ import type { ClassGroup } from '../api/types';
 import { setClassList } from '../components/ui';
 import { dateKey } from '../lib/mccheyne';
 
-export const STUDY_BLOCK_SEC = 60 * 60; // 1시간마다 쉬는 시간
+export const STUDY_BREAK_SEC = 60 * 60; // 1시간마다 쉬는 시간을 권해요 (타이머는 멈추지 않아요)
+export const STUDY_BLOCK_SEC = 3 * 60 * 60; // 한 번에 이어서 세는 최대 시간. 화면이 꺼진 채 방치돼도 이 이상은 세지 않아요
 export const STUDY_DAILY_CAP_SEC = 12 * 60 * 60;
 
 interface State {
@@ -23,14 +24,16 @@ interface State {
   streakBase: number; // days before the first local record
   sharedOn: Record<string, true>;
   highlights: Record<string, 'yellow' | 'mint' | 'blue'>;
-  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number; resumePending?: boolean; breakDue?: boolean; breaksToday?: number; goalSec?: number; goalToastDay?: string };
+  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number; resumePending?: boolean; breakDue?: boolean; breaksToday?: number; goalSec?: number; goalToastDay?: string; suggested?: number };
   exams: Array<{ start: string; end: string }>;
 }
 
 const KEY = 'goding-app/v1';
-const today = () => dateKey(new Date());
-
-const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+// Study days are Korean-time days, like the server's, so a phone in another time zone still rolls over at the right moment.
+const KST = 9 * 3600e3;
+export const kstKey = (t: number) => new Date(t + KST).toISOString().slice(0, 10);
+const startOfDay = (t: number) => Math.floor((t + KST) / 86400e3) * 86400e3 - KST;
+const today = () => kstKey(Date.now());
 const addHours = (total: number, sec: number) => Math.round((total + sec / 3600) * 10) / 10;
 
 /** Study seconds for today including a running timer (never past the end of the current hour). */
@@ -42,7 +45,7 @@ export function studySecAt(st: State['study'], now: number): number {
 /** A new day began (the app was open or the timer ran past midnight): close yesterday at 00:00 and start today at 0.
  * A running timer is split at midnight so yesterday's part is not credited to today. */
 export function rolledStudy(st: State['study'], now: number): State['study'] {
-  const key = dateKey(new Date(now));
+  const key = kstKey(now);
   if (st.todayKey === key) return st;
   const next = { ...st, todayKey: key, todaySec: 0, breaksToday: 0 };
   if (!st.runningSince) return next;
@@ -100,6 +103,23 @@ function useStoreValue() {
     void data.saveStudyDay(s.study.todayKey, s.study.todaySec, s.study.breaksToday ?? 0, s.study.runningSince, s.study.goalSec);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studySig]);
+
+  // While the timer runs, save the time counted so far every 5 minutes (and when the app goes to the background),
+  // so rankings stay current and little is lost if the phone's data is cleared. The server only accepts real elapsed time.
+  const stRef = useRef(s.study);
+  stRef.current = s.study;
+  useEffect(() => {
+    if (!s.hash || !s.user?.approved || !s.study.runningSince) return;
+    const beat = () => {
+      const st = stRef.current;
+      if (!st.runningSince || st.todayKey !== today()) return;
+      void data.saveStudyDay(st.todayKey, studySecAt(st, Date.now()), st.breaksToday ?? 0, st.runningSince, st.goalSec);
+    };
+    const id = window.setInterval(beat, 5 * 60 * 1000);
+    const onVis = () => document.visibilityState === 'hidden' && beat();
+    document.addEventListener('visibilitychange', onVis);
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', onVis); };
+  }, [s.hash, s.user?.approved, s.study.runningSince]);
 
   // Class names for every screen.
   useEffect(() => { setClassList(s.classes); }, [s.classes]);
@@ -189,7 +209,7 @@ function useStoreValue() {
       });
     },
     takeBreakBible() {
-      update((p) => ({ study: { ...p.study, breaks: p.study.breaks + 1, breaksToday: (p.study.breaksToday ?? 0) + 1, blockStart: 0, runningSince: null, resumePending: true, breakDue: false } }));
+      update((p) => ({ study: { ...p.study, breaks: p.study.breaks + 1, breaksToday: (p.study.breaksToday ?? 0) + 1, blockStart: 0, runningSince: null, resumePending: true, breakDue: false, suggested: 0 } }));
     },
     /** 목표는 높일 수는 있지만, 오늘 공부를 시작한 뒤에는 낮출 수 없다 (서버도 같은 규칙; 화면에서 먼저 막는다). */
     setStudyGoal(sec: number) {
@@ -200,6 +220,7 @@ function useStoreValue() {
       });
     },
     rollDay() { update((p) => (p.study.todayKey === today() ? {} : { study: rolledStudy(p.study, Date.now()) })); },
+    markSuggested(n: number) { update((p) => ({ study: { ...p.study, suggested: n } })); },
     markGoalToast(day: string) { update((p) => ({ study: { ...p.study, goalToastDay: day } })); },
     resumeStudy() { update((p) => ({ study: { ...p.study, runningSince: Date.now(), resumePending: false } })); },
     dismissResume() { update((p) => ({ study: { ...p.study, resumePending: false } })); },

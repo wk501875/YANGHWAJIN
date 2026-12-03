@@ -4,8 +4,7 @@ import { useTabNav } from './lib/nav';
 import type { Role } from './api/types';
 import { getMe, isMock, SessionExpired } from './api/jbch';
 import * as data from './api/data';
-import { STUDY_BLOCK_SEC, studySecAt, useApp } from './store/AppStore';
-import { dateKey } from './lib/mccheyne';
+import { kstKey, STUDY_BLOCK_SEC, STUDY_BREAK_SEC, studySecAt, useApp } from './store/AppStore';
 import { Icon } from './components/Icon';
 import { Login } from './screens/Login';
 import { Onboarding } from './screens/Onboarding';
@@ -134,21 +133,25 @@ function OfflineBar() {
 /** Keeps the study timer honest. Time keeps counting while the screen is off, but only until the hour is full:
  * then the timer stops and a Bible break is required before the next hour. Checked on every screen. */
 function useStudyGuard() {
-  const { s, completeBlock, rollDay, markGoalToast, toast } = useApp();
+  const { s, completeBlock, rollDay, markGoalToast, markSuggested, toast } = useApp();
   const st = useRef(s.study);
   st.current = s.study;
   useEffect(() => {
     const check = () => {
-      if (st.current.todayKey !== dateKey(new Date())) { rollDay(); return; }
+      if (st.current.todayKey !== kstKey(Date.now())) { rollDay(); return; }
       const goal = st.current.goalSec;
       if (goal && st.current.goalToastDay !== st.current.todayKey && studySecAt(st.current, Date.now()) >= goal) {
         markGoalToast(st.current.todayKey);
         toast('오늘 공부 목표를 달성했어요! 보너스 점수가 들어가요');
       }
       const { runningSince, blockStart } = st.current;
-      if (runningSince && blockStart + (Date.now() - runningSince) / 1000 >= STUDY_BLOCK_SEC) {
+      const run = runningSince ? blockStart + (Date.now() - runningSince) / 1000 : 0;
+      if (runningSince && run >= STUDY_BLOCK_SEC) {
         completeBlock();
-        toast('1시간 공부 완료! 성경을 읽고 쉬는 시간을 가져요');
+        toast('3시간 연속 공부 완료! 성경을 읽고 쉬는 시간을 가져요');
+      } else if (runningSince && Math.floor(run / STUDY_BREAK_SEC) > (st.current.suggested ?? 0)) {
+        markSuggested(Math.floor(run / STUDY_BREAK_SEC));
+        toast('1시간 넘게 공부했어요. 쉬는 시간에 성경 한 장 어때요?');
       }
     };
     check();
@@ -156,7 +159,7 @@ function useStudyGuard() {
     const onVis = () => document.visibilityState === 'visible' && check();
     document.addEventListener('visibilitychange', onVis);
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', onVis); };
-  }, [completeBlock, rollDay, markGoalToast, toast]);
+  }, [completeBlock, rollDay, markGoalToast, markSuggested, toast]);
 }
 
 /** After a study break the student reads the Bible; this bar brings them back to the next hour. */
@@ -171,12 +174,12 @@ function ResumeBar() {
       <div className="row" style={{ maxWidth: 448, margin: '0 auto', background: 'var(--inv)', color: 'var(--inv-fg)', borderRadius: 16, padding: '10px 10px 10px 16px', gap: 8 }}>
         {due ? (
           <>
-            <span className="small" style={{ flex: 1 }}>1시간 공부 완료! 성경을 읽고 쉬어요.</span>
+            <span className="small" style={{ flex: 1 }}>3시간 연속 공부 완료! 성경을 읽고 쉬어요.</span>
             <button className="btn sm" onClick={() => nav('/study')}>쉬는 시간 열기</button>
           </>
         ) : (
           <>
-            <span className="small" style={{ flex: 1 }}>쉬는 시간 끝! 다음 1시간을 시작할까요?</span>
+            <span className="small" style={{ flex: 1 }}>쉬는 시간 끝! 공부를 이어 할까요?</span>
             <button className="btn sm" onClick={() => { resumeStudy(); nav('/study'); }}>공부 이어 하기</button>
             <button className="btn sm grey" onClick={dismissResume} aria-label="닫기">나중에</button>
           </>

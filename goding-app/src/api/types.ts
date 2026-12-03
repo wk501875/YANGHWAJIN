@@ -48,6 +48,7 @@ export interface ClassScore {
   avgChapters: number;
   avgShares: number;
   avgStudyHours: number;
+  avgBonusHours: number; // 목표를 채운 날의 보너스 (1인 평균)
   participatingRead: number;
   participatingStudy: number;
   members: number;

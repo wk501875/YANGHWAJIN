@@ -5,9 +5,14 @@ export function wordScore(s: ClassScore): number {
   return (s.avgChapters + s.avgShares) * (s.participatingRead / s.members);
 }
 
-/** 열공왕 = 1인 평균 공부 시간 × 참여 비율 */
+/** 목표 시간을 채운 날 하루 0.5시간 보너스, 하루 10분 이상 공부해야 "공부한 날". 서버 0010_study_goal.sql과 같은 값. */
+export const GOAL_BONUS_HOURS = 0.5;
+export const STUDY_DAY_MIN_SEC = 600;
+export const GOAL_CHOICES_SEC = [3600, 5400, 7200, 10800, 14400, 21600];
+
+/** 열공왕 = (1인 평균 공부 시간 + 1인 평균 목표 보너스) × 참여 비율 */
 export function studyScore(s: ClassScore): number {
-  return s.avgStudyHours * (s.participatingStudy / s.members);
+  return (s.avgStudyHours + s.avgBonusHours) * (s.participatingStudy / s.members);
 }
 
 /** What the score would be if one more member took part — shown to nudge the class. */

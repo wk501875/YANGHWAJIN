@@ -23,12 +23,35 @@ interface State {
   streakBase: number; // days before the first local record
   sharedOn: Record<string, true>;
   highlights: Record<string, 'yellow' | 'mint' | 'blue'>;
-  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number; resumePending?: boolean; breakDue?: boolean; breaksToday?: number };
+  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number; resumePending?: boolean; breakDue?: boolean; breaksToday?: number; goalSec?: number; goalToastDay?: string };
   exams: Array<{ start: string; end: string }>;
 }
 
 const KEY = 'goding-app/v1';
 const today = () => dateKey(new Date());
+
+const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const addHours = (total: number, sec: number) => Math.round((total + sec / 3600) * 10) / 10;
+
+/** Study seconds for today including a running timer (never past the end of the current hour). */
+export function studySecAt(st: State['study'], now: number): number {
+  const run = st.runningSince ? Math.min(Math.max(0, now - st.runningSince) / 1000, Math.max(0, STUDY_BLOCK_SEC - st.blockStart)) : 0;
+  return Math.min(STUDY_DAILY_CAP_SEC, st.todaySec + run);
+}
+
+/** A new day began (the app was open or the timer ran past midnight): close yesterday at 00:00 and start today at 0.
+ * A running timer is split at midnight so yesterday's part is not credited to today. */
+export function rolledStudy(st: State['study'], now: number): State['study'] {
+  const key = dateKey(new Date(now));
+  if (st.todayKey === key) return st;
+  const next = { ...st, todayKey: key, todaySec: 0, breaksToday: 0 };
+  if (!st.runningSince) return next;
+  const mid = startOfDay(now);
+  const prevAdd = Math.min(Math.max(0, mid - st.runningSince) / 1000, Math.max(0, STUDY_BLOCK_SEC - st.blockStart));
+  // Saving is idempotent (the queue keeps the latest value per day), so running inside a state updater is safe.
+  void data.saveStudyDay(st.todayKey, Math.min(STUDY_DAILY_CAP_SEC, st.todaySec + prevAdd), st.breaksToday ?? 0, null, st.goalSec);
+  return { ...next, runningSince: Math.max(mid, st.runningSince), blockStart: Math.min(STUDY_BLOCK_SEC, st.blockStart + prevAdd), totalHours: addHours(st.totalHours, prevAdd) };
+}
 
 function initial(): State {
   return {
@@ -71,19 +94,19 @@ function useStoreValue() {
   }, [s]);
 
   // Mirror the study timer to the server whenever it starts, stops or counts a break.
-  const studySig = `${s.study.runningSince ?? 0}|${Math.round(s.study.todaySec)}|${s.study.breaksToday ?? 0}`;
+  const studySig = `${s.study.runningSince ?? 0}|${Math.round(s.study.todaySec)}|${s.study.breaksToday ?? 0}|${s.study.goalSec ?? 0}`;
   useEffect(() => {
     if (!s.hash || !s.user?.approved) return;
-    void data.saveStudyDay(s.study.todayKey, s.study.todaySec, s.study.breaksToday ?? 0, s.study.runningSince);
+    void data.saveStudyDay(s.study.todayKey, s.study.todaySec, s.study.breaksToday ?? 0, s.study.runningSince, s.study.goalSec);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studySig]);
 
   // Class names for every screen.
   useEffect(() => { setClassList(s.classes); }, [s.classes]);
 
-  // Roll the study day over at midnight.
+  // Roll the study day over at midnight (on start; the guard in App.tsx checks again while the app stays open).
   useEffect(() => {
-    if (s.study.todayKey !== today()) setS((p) => ({ ...p, study: { ...p.study, todayKey: today(), todaySec: 0, breaksToday: 0 } }));
+    if (s.study.todayKey !== today()) setS((p) => ({ ...p, study: rolledStudy(p.study, Date.now()) }));
   }, [s.study.todayKey]);
 
   const toast = useCallback((m: string) => {
@@ -145,27 +168,39 @@ function useStoreValue() {
      * so a phone left running while the screen is off is credited for at most the rest of that hour. */
     pauseStudy(at?: number) {
       update((p) => {
-        if (!p.study.runningSince) return {};
-        const end = Math.max(p.study.runningSince, at ?? Date.now());
-        const add = Math.min((end - p.study.runningSince) / 1000, Math.max(0, STUDY_BLOCK_SEC - p.study.blockStart));
-        const todaySec = Math.min(STUDY_DAILY_CAP_SEC, p.study.todaySec + add);
-        const counted = todaySec - p.study.todaySec;
-        return { study: { ...p.study, runningSince: null, todaySec, blockStart: p.study.blockStart + add, totalHours: Math.round((p.study.totalHours + counted / 3600) * 10) / 10 } };
+        const st = rolledStudy(p.study, Date.now());
+        if (!st.runningSince) return st === p.study ? {} : { study: st };
+        const end = Math.max(st.runningSince, at ?? Date.now());
+        const add = Math.min((end - st.runningSince) / 1000, Math.max(0, STUDY_BLOCK_SEC - st.blockStart));
+        const todaySec = Math.min(STUDY_DAILY_CAP_SEC, st.todaySec + add);
+        const counted = todaySec - st.todaySec;
+        return { study: { ...st, runningSince: null, todaySec, blockStart: st.blockStart + add, totalHours: addHours(st.totalHours, counted) } };
       });
     },
     /** The hour is full: stop the timer (crediting exactly that hour) and require the Bible break before the next one. */
     completeBlock() {
       update((p) => {
-        if (!p.study.runningSince) return {};
-        const add = Math.min((Date.now() - p.study.runningSince) / 1000, Math.max(0, STUDY_BLOCK_SEC - p.study.blockStart));
-        const todaySec = Math.min(STUDY_DAILY_CAP_SEC, p.study.todaySec + add);
-        const counted = todaySec - p.study.todaySec;
-        return { study: { ...p.study, runningSince: null, todaySec, blockStart: STUDY_BLOCK_SEC, breakDue: true, totalHours: Math.round((p.study.totalHours + counted / 3600) * 10) / 10 } };
+        const st = rolledStudy(p.study, Date.now());
+        if (!st.runningSince) return st === p.study ? {} : { study: st };
+        const add = Math.min((Date.now() - st.runningSince) / 1000, Math.max(0, STUDY_BLOCK_SEC - st.blockStart));
+        const todaySec = Math.min(STUDY_DAILY_CAP_SEC, st.todaySec + add);
+        const counted = todaySec - st.todaySec;
+        return { study: { ...st, runningSince: null, todaySec, blockStart: STUDY_BLOCK_SEC, breakDue: true, totalHours: addHours(st.totalHours, counted) } };
       });
     },
     takeBreakBible() {
       update((p) => ({ study: { ...p.study, breaks: p.study.breaks + 1, breaksToday: (p.study.breaksToday ?? 0) + 1, blockStart: 0, runningSince: null, resumePending: true, breakDue: false } }));
     },
+    /** 목표는 높일 수는 있지만, 오늘 공부를 시작한 뒤에는 낮출 수 없다 (서버도 같은 규칙; 화면에서 먼저 막는다). */
+    setStudyGoal(sec: number) {
+      update((p) => {
+        const st = rolledStudy(p.study, Date.now());
+        if (st.todaySec > 0 && st.goalSec && sec < st.goalSec) return st === p.study ? {} : { study: st };
+        return { study: { ...st, goalSec: sec } };
+      });
+    },
+    rollDay() { update((p) => (p.study.todayKey === today() ? {} : { study: rolledStudy(p.study, Date.now()) })); },
+    markGoalToast(day: string) { update((p) => ({ study: { ...p.study, goalToastDay: day } })); },
     resumeStudy() { update((p) => ({ study: { ...p.study, runningSince: Date.now(), resumePending: false } })); },
     dismissResume() { update((p) => ({ study: { ...p.study, resumePending: false } })); },
     addExam(start: string, end: string) { update((p) => ({ exams: [...p.exams, { start, end }] })); void data.saveExam(start, end); },
@@ -177,7 +212,7 @@ function useStoreValue() {
     applyRecords(r: data.MyRecords) {
       update((p) => ({
         readDone: r.readDone, sharedOn: r.sharedOn, highlights: r.highlights, exams: r.exams,
-        study: { ...p.study, todayKey: today(), todaySec: Math.max(r.studyToday.seconds, p.study.todayKey === today() ? p.study.todaySec : 0), breaks: r.totalBreaks, breaksToday: r.studyToday.breaks, totalHours: r.totalHours },
+        study: { ...p.study, todayKey: today(), todaySec: Math.max(r.studyToday.seconds, p.study.todayKey === today() ? p.study.todaySec : 0), breaks: r.totalBreaks, breaksToday: r.studyToday.breaks, totalHours: r.totalHours, goalSec: r.goalSec ?? p.study.goalSec },
       }));
     },
 

@@ -4,7 +4,7 @@ import * as data from '../api/data';
 import { useRemote } from '../lib/useRemote';
 import { personOf, STUDY_BLOCK_SEC, useApp, useDerived } from '../store/AppStore';
 import { readingFor } from '../lib/mccheyne';
-import { fmt1, rank, studyScore } from '../lib/scoring';
+import { fmt1, GOAL_BONUS_HOURS, GOAL_CHOICES_SEC, rank, STUDY_DAY_MIN_SEC, studyScore } from '../lib/scoring';
 import { Icon } from '../components/Icon';
 import { className, ConfirmButton, NameTag, Sheet } from '../components/ui';
 
@@ -13,8 +13,10 @@ const hms = (sec: number) => {
   return `${String(Math.floor(t / 3600)).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 };
 
+const goalText = (sec: number) => { const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60); return `${h ? `${h}시간` : ''}${m ? ` ${m}분` : ''}`.trim(); };
+
 export function Study() {
-  const { s, startStudy, pauseStudy, completeBlock, takeBreakBible, addExam, removeExam, toast } = useApp();
+  const { s, startStudy, pauseStudy, completeBlock, takeBreakBible, addExam, removeExam, setStudyGoal, toast } = useApp();
   const { studySec } = useDerived();
   const nav = useNavigate();
   const [, tick] = useState(0);
@@ -42,6 +44,13 @@ export function Study() {
   const { data: live } = useRemote(data.studyingNow, [], [running]);
   const { data: week } = useRemote(data.weeklyStudy, [], [running]);
   const { data: scores } = useRemote(data.classScores, []);
+  const { data: month } = useRemote(data.myStudyMonth, { days: 0, goalDays: 0, bonusHours: 0 }, [Math.floor(studySec / 600)]);
+  const goal = s.study.goalSec;
+  const reached = !!goal && studySec >= goal;
+  const pickGoal = (sec: number) => {
+    if (s.study.todaySec > 0 && goal && sec < goal) { toast('공부를 시작한 뒤에는 목표를 낮출 수 없어요'); return; }
+    setStudyGoal(sec);
+  };
   const others = live.filter((x) => x.who.userid !== me.userid);
   const verse = readingFor(new Date())[3];
 
@@ -64,6 +73,31 @@ export function Study() {
           </button>
           <button className="btn grey" onClick={() => { pauseStudy(); setBreakOpen(true); }}>쉬는 시간 보기</button>
         </div>
+      </section>
+
+      <section className="card stack" style={{ gap: 12 }}>
+        <div className="row between">
+          <span className="label">오늘 목표</span>
+          {goal && <span className={`tag ${reached ? 'blue' : ''}`}>{reached ? `달성 · 보너스 +${GOAL_BONUS_HOURS}시간` : `${goalText(goal)} 목표`}</span>}
+        </div>
+        {goal && (
+          <div className="stack" style={{ gap: 6 }}>
+            <div className="bar"><i style={{ width: `${Math.min(1, studySec / goal) * 100}%` }} /></div>
+            <div className="row between tiny muted">
+              <span>{reached ? '오늘 목표를 채웠어요' : `${goalText(Math.max(60, Math.ceil((goal - studySec) / 60) * 60))} 남았어요`}</span>
+              <span className="num">{Math.floor(studySec / 60)}분 / {Math.round(goal / 60)}분</span>
+            </div>
+          </div>
+        )}
+        <div className="chips" role="group" aria-label="공부 목표 시간">
+          {GOAL_CHOICES_SEC.map((sec) => (
+            <button key={sec} className="chip" aria-pressed={goal === sec} onClick={() => pickGoal(sec)}>{goalText(sec)}</button>
+          ))}
+        </div>
+        <span className="tiny muted">
+          목표를 채운 날은 분반 점수에 보너스 {GOAL_BONUS_HOURS}시간이 더해져요. 공부를 시작한 뒤에는 목표를 높일 수만 있어요.
+          {month.days > 0 && <> 이번 달 {month.days}일 공부 · 목표 달성 {month.goalDays}일 (보너스 {month.bonusHours}시간)</>}
+        </span>
       </section>
 
       <section className="card">
@@ -91,11 +125,13 @@ export function Study() {
               <div key={c.classId} className="list-row" style={{ fontWeight: c.classId === s.user!.classId ? 700 : 400 }}>
                 <span className="num" style={{ width: 18, fontWeight: 800, color: i === 0 ? 'var(--accent)' : 'var(--faint)' }}>{i + 1}</span>
                 <span style={{ flex: 1 }}>{className(c.classId)}</span>
-                <span className="small muted num">평균 {c.avgStudyHours}h · 참여 {c.participatingStudy}/{c.members}</span>
+                <span className="small muted num">평균 {c.avgStudyHours}h{c.avgBonusHours > 0 ? ` +${c.avgBonusHours}` : ''} · 참여 {c.participatingStudy}/{c.members}</span>
                 <span className="num" style={{ width: 54, textAlign: 'right' }}>{fmt1(studyScore(c))}</span>
               </div>))}
         </div>
       </section>
+
+      <span className="tiny muted" style={{ padding: '0 4px' }}>분반 점수 = (1인 평균 공부 시간 + 목표 보너스) × 참여 비율 · 하루 {STUDY_DAY_MIN_SEC / 60}분 이상 공부한 날이 한 달에 4일 이상이면 참여예요.</span>
 
       <div className="section-title">시험 기간</div>
       <section className="card stack">

@@ -4,6 +4,7 @@
 
 import type { AnonPrayer, BoardKind, ClassGroup, ClassScore, NameCandidate, Person, Post, Role, Suggestion } from './types';
 import * as mock from './mock';
+import { GOAL_BONUS_HOURS, STUDY_DAY_MIN_SEC } from '../lib/scoring';
 import { callFunction, supabase } from './supabase';
 
 const db = () => supabase!;
@@ -74,6 +75,7 @@ export interface MyRecords {
   studyToday: { seconds: number; breaks: number };
   totalHours: number;
   totalBreaks: number;
+  goalSec: number | null; // 가장 최근에 정한 하루 목표
 }
 
 /** Reads fail loudly: an empty answer from a failed request must never replace what is on the phone. */
@@ -92,13 +94,13 @@ export async function loadMyRecords(): Promise<MyRecords | null> {
     db().from('shares').select('day').eq('user_id', me).gte('day', since),
     db().from('highlights').select('verse_code, color').eq('user_id', me),
     db().from('exam_periods').select('starts, ends').eq('user_id', me),
-    db().from('study_days').select('day, seconds, breaks').eq('user_id', me),
+    db().from('study_days').select('day, seconds, breaks, goal_sec').eq('user_id', me),
   ]);
   const rReads = must(reads) as Array<{ day: string; chapter_idx: number }>;
   const rShares = must(shares) as Array<{ day: string }>;
   const rHl = must(hl) as Array<{ verse_code: string; color: 'yellow' | 'mint' | 'blue' }>;
   const rExams = must(exams) as Array<{ starts: string; ends: string }>;
-  const studyRows = must(study) as Array<{ day: string; seconds: number; breaks: number }>;
+  const studyRows = must(study) as Array<{ day: string; seconds: number; breaks: number; goal_sec: number | null }>;
 
   const readDone: Record<string, number[]> = {};
   for (const r of rReads) (readDone[r.day] ??= []).push(r.chapter_idx);
@@ -117,6 +119,9 @@ export async function loadMyRecords(): Promise<MyRecords | null> {
     else if (op.t === 'study') studyByDay.set(op.day, { seconds: Math.max(studyByDay.get(op.day)?.seconds ?? 0, op.seconds), breaks: Math.max(studyByDay.get(op.day)?.breaks ?? 0, op.breaks) });
   }
   for (const k of Object.keys(readDone)) readDone[k] = [...new Set(readDone[k])].sort();
+  let goalSec: number | null = null; let goalDay = '';
+  for (const r of studyRows) if (r.goal_sec && r.day >= goalDay) { goalDay = r.day; goalSec = r.goal_sec; }
+  for (const op of loadQueue(me)) if (op.t === 'study' && op.goal && op.day >= goalDay) { goalDay = op.day; goalSec = op.goal; }
   const all = [...studyByDay.values()];
   const t = studyByDay.get(today());
   return {
@@ -124,6 +129,7 @@ export async function loadMyRecords(): Promise<MyRecords | null> {
     studyToday: { seconds: t?.seconds ?? 0, breaks: t?.breaks ?? 0 },
     totalHours: Math.round(all.reduce((n, r) => n + r.seconds, 0) / 360) / 10,
     totalBreaks: all.reduce((n, r) => n + r.breaks, 0),
+    goalSec,
   };
 }
 
@@ -134,7 +140,7 @@ type Op =
   | { t: 'unread'; day: string; idx: number }
   | { t: 'share'; day: string }
   | { t: 'hl'; code: string; color: string | null }
-  | { t: 'study'; day: string; seconds: number; breaks: number; running: number | null }
+  | { t: 'study'; day: string; seconds: number; breaks: number; running: number | null; goal?: number | null }
   | { t: 'exam'; start: string; end: string; del: boolean };
 
 const queueKey = (me: string) => `goding-queue/v1/${me}`;
@@ -171,6 +177,7 @@ async function send(me: string, op: Op) {
     case 'study': return d.from('study_days').upsert({
       user_id: me, day: op.day, seconds: op.seconds, breaks: op.breaks,
       running_since: op.running ? new Date(op.running).toISOString() : null, last_seen: new Date().toISOString(),
+      ...(op.goal ? { goal_sec: op.goal } : {}), // no goal set: leave the stored one alone
     });
     case 'exam': return op.del
       ? d.from('exam_periods').delete().eq('user_id', me).eq('starts', op.start).eq('ends', op.end)
@@ -222,8 +229,8 @@ export const saveRead = (day: string, idx: number) => enqueue({ t: 'read', day, 
 export const saveUnread = (day: string, idx: number) => enqueue({ t: 'unread', day, idx });
 export const saveShare = (day: string) => enqueue({ t: 'share', day });
 export const saveHighlight = (code: string, color: string | null) => enqueue({ t: 'hl', code, color });
-export const saveStudyDay = (day: string, seconds: number, breaks: number, runningSince: number | null) =>
-  enqueue({ t: 'study', day, seconds: Math.round(seconds), breaks, running: runningSince });
+export const saveStudyDay = (day: string, seconds: number, breaks: number, runningSince: number | null, goalSec?: number | null) =>
+  enqueue({ t: 'study', day, seconds: Math.round(seconds), breaks, running: runningSince, goal: goalSec ?? null });
 export const saveExam = (start: string, end: string, remove = false) => enqueue({ t: 'exam', start, end, del: remove });
 
 // ---------------------------------------------------------------- rankings & live
@@ -234,7 +241,7 @@ export async function classScores(): Promise<ClassScore[]> {
   return rows.filter((r) => Number(r.members) > 0).map((r) => ({
     classId: String(r.class_id), members: Number(r.members),
     avgChapters: Math.round(Number(r.avg_chapters) * 10) / 10, avgShares: Math.round(Number(r.avg_shares) * 10) / 10,
-    avgStudyHours: Math.round(Number(r.avg_study_hours) * 10) / 10,
+    avgStudyHours: Math.round(Number(r.avg_study_hours) * 10) / 10, avgBonusHours: Math.round(Number(r.avg_bonus_hours ?? 0) * 10) / 10,
     participatingRead: Number(r.participating_read), participatingStudy: Number(r.participating_study),
   }));
 }
@@ -253,6 +260,16 @@ export async function studyingNow(): Promise<Array<{ who: Person; minutes: numbe
     .eq('day', today()).not('running_since', 'is', null).gte('running_since', fresh), '공부 중') as unknown as Array<{ seconds: number; running_since: string; profiles: ProfileRow }>;
   return rows.map((r) => ({ who: person(r.profiles), minutes: Math.round((r.seconds + Math.min(3600, (Date.now() - Date.parse(r.running_since)) / 1000)) / 60) }))
     .sort((a, b) => b.minutes - a.minutes);
+}
+
+/** This month for the signed-in student: days with 10+ minutes, days the goal was reached, and the bonus that earned. */
+export async function myStudyMonth(): Promise<{ days: number; goalDays: number; bonusHours: number }> {
+  if (!supabase) return { days: 3, goalDays: 1, bonusHours: 0.5 };
+  const me = await uid();
+  const start = `${today().slice(0, 7)}-01`;
+  const rows = check(await db().from('study_days').select('seconds, goal_sec').eq('user_id', me).gte('day', start), '이번 달 공부') as Array<{ seconds: number; goal_sec: number | null }>;
+  const goalDays = rows.filter((r) => r.goal_sec && r.seconds >= r.goal_sec).length;
+  return { days: rows.filter((r) => r.seconds >= STUDY_DAY_MIN_SEC).length, goalDays, bonusHours: goalDays * GOAL_BONUS_HOURS };
 }
 
 export async function weeklyStudy(): Promise<Array<{ who: Person; hours: number }>> {

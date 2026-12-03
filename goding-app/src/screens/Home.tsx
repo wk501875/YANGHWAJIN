@@ -140,7 +140,7 @@ export function Home() {
             <div className="tiny muted" style={{ paddingTop: 4 }}>하루 1장부터 점수에 들어가요. 점수 = (1인 평균 읽은 장 + 공유) × 참여 비율, 한 달에 4일 이상 읽으면 참여예요.</div>
           </div>
         )}
-        {kind === 'study' && <div className="tiny muted" style={{ paddingTop: 4 }}>점수 = 1인 평균 공부 시간 × 참여 비율</div>}
+        {kind === 'study' && <div className="tiny muted" style={{ paddingTop: 4 }}>점수 = (1인 평균 공부 시간 + 목표 보너스) × 참여 비율</div>}
       </section>
 
       <section className="card" style={{ padding: '6px 20px' }}>

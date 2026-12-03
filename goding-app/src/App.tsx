@@ -4,7 +4,8 @@ import { useTabNav } from './lib/nav';
 import type { Role } from './api/types';
 import { getMe, isMock, SessionExpired } from './api/jbch';
 import * as data from './api/data';
-import { STUDY_BLOCK_SEC, useApp } from './store/AppStore';
+import { STUDY_BLOCK_SEC, studySecAt, useApp } from './store/AppStore';
+import { dateKey } from './lib/mccheyne';
 import { Icon } from './components/Icon';
 import { Login } from './screens/Login';
 import { Onboarding } from './screens/Onboarding';
@@ -133,11 +134,17 @@ function OfflineBar() {
 /** Keeps the study timer honest. Time keeps counting while the screen is off, but only until the hour is full:
  * then the timer stops and a Bible break is required before the next hour. Checked on every screen. */
 function useStudyGuard() {
-  const { s, completeBlock, toast } = useApp();
+  const { s, completeBlock, rollDay, markGoalToast, toast } = useApp();
   const st = useRef(s.study);
   st.current = s.study;
   useEffect(() => {
     const check = () => {
+      if (st.current.todayKey !== dateKey(new Date())) { rollDay(); return; }
+      const goal = st.current.goalSec;
+      if (goal && st.current.goalToastDay !== st.current.todayKey && studySecAt(st.current, Date.now()) >= goal) {
+        markGoalToast(st.current.todayKey);
+        toast('오늘 공부 목표를 달성했어요! 보너스 점수가 들어가요');
+      }
       const { runningSince, blockStart } = st.current;
       if (runningSince && blockStart + (Date.now() - runningSince) / 1000 >= STUDY_BLOCK_SEC) {
         completeBlock();
@@ -149,7 +156,7 @@ function useStudyGuard() {
     const onVis = () => document.visibilityState === 'visible' && check();
     document.addEventListener('visibilitychange', onVis);
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', onVis); };
-  }, [completeBlock, toast]);
+  }, [completeBlock, rollDay, markGoalToast, toast]);
 }
 
 /** After a study break the student reads the Bible; this bar brings them back to the next hour. */

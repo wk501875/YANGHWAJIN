@@ -97,7 +97,7 @@ export function Admin() {
           <div className="row between"><h3>깨사모에 안 올라간 교제록</h3><span className="small muted">{unposted.data.length}건</span></div>
           {unposted.data.map((g) => (
             <div key={g.id} className="row between g8">
-              <span className="min0"><b>{g.title}</b><br /><span className="tiny muted">{g.by.name} 작성 · 임원이 최근에 로그인했어야 올릴 수 있어요</span></span>
+              <span className="min0"><b>{g.title}</b><br /><span className="tiny muted">{g.by.name} 작성 · 작성자가 최근에 로그인했어야 올릴 수 있어요</span></span>
               <button className="btn sm" onClick={() => data.retryGyoje(g.id).then((r) => { toast(r.jbchPosted ? '깨사모 게시판에 올렸어요' : `아직 못 올렸어요${r.why ? ` (${r.why})` : ''}`); unposted.reload(); }).catch((e) => toast(e.message))}>다시 올리기</button>
             </div>
           ))}
@@ -122,7 +122,7 @@ export function Admin() {
             </div>
           </div>
         ))}
-        <span className="tiny muted">승인하면 기도부탁이 기도제목 탭에 올라가고, 깨사모 중고등부 게시판에 쓴 임원 이름으로 올라가요.</span>
+        <span className="tiny muted">승인하면 기도부탁이 기도제목 탭에 올라가고, 깨사모 중고등부 게시판에 쓴 사람 이름으로 올라가요.</span>
       </section>
 
       {/* 이번 주 한 번도 안 읽은 학생 */}

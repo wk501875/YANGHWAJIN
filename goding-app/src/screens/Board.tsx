@@ -200,7 +200,7 @@ export function Board() {
 
       {tab === 'notice' && canNotice && (writing ? <Composer kind="notice" onDone={() => { setWriting(false); posts.reload(); }} /> : <button className="btn soft full" onClick={() => setWriting(true)}><Icon name="pen" /> 공지 쓰기</button>)}
       {tab === 'class' && staff && (writing ? <Composer kind="class" onDone={() => { setWriting(false); posts.reload(); }} /> : <button className="btn soft full" onClick={() => setWriting(true)}><Icon name="photo" /> 분반 활동 올리기</button>)}
-      {tab === 'gyoje' && u.role === 'officer' && <Link to="/gyoje/write" className="btn full"><Icon name="pen" /> 이번 주 교제록 쓰기</Link>}
+      {tab === 'gyoje' && u.role !== 'student' && <Link to="/gyoje/write" className="btn full"><Icon name="pen" /> 이번 주 교제록 쓰기</Link>}
       {tab === 'gyoje' && pending.data.map((g) => (
         <div key={g.id} className="card flat stack g6">
           <span className={`tag ${g.gyoje?.status === 'revise' ? 'red' : 'blue'} self-start`}>{g.gyoje?.status === 'revise' ? '수정 요청됨' : '교사 승인 대기'}</span>

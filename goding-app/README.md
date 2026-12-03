@@ -37,6 +37,7 @@ npm run build      # dist/ 에 정적 파일 생성
 | `migrations/0003_calendar_notifications.sql` | 달력 일정(`events`), 알림함, 푸시 구독, 알림 트리거, `nudge_class()` |
 | `functions/push-send` | 새 알림을 휴대폰 푸시로 보냄 (데이터베이스가 `x-push-secret`로 호출) |
 | `migrations/0002_app_data.sql` | 수정·삭제 권한, 주간 공부 순위(`weekly_study`), 오늘 읽기(`today_reading`), "지금 공부 중"용 `last_seen` |
+| `migrations/0013_study_rank_staff_only.sql` | 개인 공부 순위는 선생님·관리자만. 학생은 자기 기록과 "지금 공부 중"(오늘 타이머 켜진 행)만 읽음. 분반 점수 집계는 소유자 권한으로 계산 |
 | `functions/login` | 깨사모 로그인 → 회원정보 → 앱 계정·세션. 비밀번호는 저장하지 않고, 교제록 게시용 hash만 서버에 보관 |
 | `functions/jbch` | 토큰 없이 쓰는 읽기 전용 API 프록시 (토브성경, 교회 일정, 주암송, 집회 일정 등) |
 | `functions/gyoje-approve` | 교사 승인 → 기도제목 생성 → 깨사모 중고등부 게시판에 임원 이름으로 게시 |

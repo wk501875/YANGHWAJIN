@@ -16,9 +16,12 @@ export function Admin() {
   const members = useRemote(data.listMembers, []);
   const gyoje = useRemote(data.pendingGyoje, []);
   const anon = useRemote(data.listAnon, []);
-  const status = useRemote(data.studentStatus, []);
+  const status = useRemote(data.studentStatus, { rows: [], source: 'app', sheetConfigured: false } as data.StatusResult);
+  const rows = status.data.rows;
+  const sheetMode = status.data.source === 'sheet';
   const inactive = useRemote(data.inactiveThisWeek, []);
   const unposted = useRemote(data.unpostedGyoje, []);
+  const unsheeted = useRemote(data.unsheetedGyoje, []);
   const { data: roster } = useRemote(data.listRoster, []);
   const onRoster = (m: data.MemberRow) => roster.find((r) => r.name === m.name && r.sex === m.sex);
   const { data: scores } = useRemote(data.classScores, []);
@@ -104,6 +107,20 @@ export function Admin() {
         </section>
       )}
 
+      {/* 출석부에 안 들어간 교제록 (연동된 뒤에만) */}
+      {status.data.sheetConfigured && unsheeted.data.length > 0 && (
+        <section className="card stack g8">
+          <div className="row between"><h3>출석부 확인이 필요한 교제록</h3><span className="small muted">{unsheeted.data.length}건</span></div>
+          {unsheeted.data.map((g) => (
+            <div key={g.id} className="row between g8">
+              <span className="min0"><b>{g.title}</b><br /><span className="tiny muted">{g.sheetNote ?? '아직 출석부에 반영되지 않았어요'}</span></span>
+              <button className="btn sm" onClick={() => data.pushGyojeSheet(g.id).then((m) => { toast(data.sheetMessage(m) || '반영했어요'); unsheeted.reload(); status.reload(); }).catch((e) => toast(e.message))}>다시 반영</button>
+            </div>
+          ))}
+          <span className="tiny muted">못 찾은 이름은 출석부에 직접 표시해 주세요. 이름이 출석부와 같으면 다시 반영으로 채워져요.</span>
+        </section>
+      )}
+
       {/* 교제록 승인 */}
       <section id="gyoje" className="card stack">
         <div className="row between"><h3>교제록 승인</h3><span className="small muted">{pendingGyoje.length}건</span></div>
@@ -117,7 +134,7 @@ export function Admin() {
             <div className="small pre-line">{g.body}</div>
             <input className="input" placeholder="수정 요청 메모 (선택)" value={note[g.id] ?? ''} onChange={(e) => setNote({ ...note, [g.id]: e.target.value })} aria-label="수정 요청 메모" />
             <div className="row g8">
-              <button className="btn f1" onClick={() => data.approveGyoje(g.id).then((r) => { toast(r.jbchPosted ? '승인했어요 · 깨사모 게시판에도 올라갔어요' : `승인했어요 · 깨사모에는 아직 안 올라갔어요${r.why ? ` (${r.why})` : ''}`); unposted.reload(); gyoje.reload(); status.reload(); }).catch((e) => toast(e.message))}>승인</button>
+              <button className="btn f1" onClick={() => data.approveGyoje(g.id).then((r) => { toast([r.jbchPosted ? '승인했어요 · 깨사모 게시판에도 올라갔어요' : `승인했어요 · 깨사모에는 아직 안 올라갔어요${r.why ? ` (${r.why})` : ''}`, data.sheetMessage(r.sheet)].filter(Boolean).join(' · ')); unposted.reload(); unsheeted.reload(); gyoje.reload(); status.reload(); }).catch((e) => toast(e.message))}>승인</button>
               <button className="btn grey f1" onClick={() => run(data.reviseGyoje(g.id, note[g.id] ?? ''), '임원에게 수정 요청을 보냈어요', gyoje.reload)}>수정 요청</button>
             </div>
           </div>
@@ -136,19 +153,21 @@ export function Admin() {
 
       {/* 학생 현황 */}
       <section className="card">
-        <div className="card-head"><h3>학생 현황 · 이번 달</h3><span className="tiny muted">주일 출석은 시트 연동 후</span></div>
-        {status.data.length === 0 && <span className="small muted">승인된 학생이 아직 없어요.</span>}
+        <div className="card-head"><h3>학생 현황 · 이번 달</h3><span className="tiny muted">{sheetMode ? '출석: 구글 출석부 기준' : '주일 출석은 출석부 연동 후'}</span></div>
+        {status.data.sheetWhy && <span className="small danger">출석부를 읽지 못했어요: {status.data.sheetWhy}</span>}
+        {rows.length === 0 && <span className="small muted">승인된 학생이 아직 없어요.</span>}
         <div className="scroll-x">
           <table className="table">
-            {status.data.length > 0 && <thead><tr>{['이름 · 분반', '토요교제', '맥체인', '공부'].map((h) => <th key={h}>{h}</th>)}</tr></thead>}
+            {rows.length > 0 && <thead><tr>{(sheetMode ? ['이름 · 분반', '토요교제', '주일', '맥체인', '공부'] : ['이름 · 분반', '토요교제', '맥체인', '공부']).map((h) => <th key={h}>{h}</th>)}</tr></thead>}
             <tbody>
-              {status.data.map((r) => (
+              {rows.map((r) => (
                 <tr key={r.who.userid}>
                   <td className="nowrap">
-                    {r.missedTwo && <span title="토요교제 2번 연속 불참" className="dot" />}
+                    {r.missedTwo && <span title={sheetMode ? '토요교제 또는 주일 2번 연속 불참' : '토요교제 2번 연속 불참'} className="dot" />}
                     {r.who.name} <span className="muted">· {className(r.who.classId)}</span>{!r.joined && <span className="tag ml6">미가입</span>}
                   </td>
                   <td>{r.saturdays}/{r.saturdayTotal}</td>
+                  {sheetMode && <td>{r.sundays ?? 0}/{r.sundayTotal ?? 0}</td>}
                   <td>{r.chapters}장</td>
                   <td>{r.hours}h</td>
                 </tr>
@@ -156,7 +175,7 @@ export function Admin() {
             </tbody>
           </table>
         </div>
-        <div className="tiny muted mt8">빨간 점: 토요교제 2번 연속 불참 · 미가입: 분반 편성표에 있지만 아직 앱에 가입하지 않은 학생 ({status.data.filter((r) => !r.joined).length}명)</div>
+        <div className="tiny muted mt8">빨간 점: {sheetMode ? '토요교제 또는 주일 2번 연속 불참' : '토요교제 2번 연속 불참'} · 미가입: 분반 편성표에 있지만 아직 앱에 가입하지 않은 학생 ({rows.filter((r) => !r.joined).length}명)</div>
       </section>
 
       {/* 시상 */}

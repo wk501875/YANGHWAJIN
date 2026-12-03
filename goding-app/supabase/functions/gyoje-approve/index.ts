@@ -1,12 +1,14 @@
 // A teacher approves a pending 토요교제록.
 // 1. Mark it approved and turn each 기도부탁 into a prayer post.
 // 2. Post it to the 깨사모 중고등부 board under the officer's name (their stored hash), photos first (_shared/board.ts).
-// 3. TODO(sheet): write 토요교제 참석/불참 into the Google attendance sheet.
+// 3. Mark the attendees present in the Google attendance sheet (_shared/sheet.ts). Never clears a cell;
+//    a failure is recorded on the post and a teacher can retry from 관리자 홈 (attendance function, action 'push').
 // If the officer's hash has expired, the post stays approved in the app and jbch_post_uid stays null,
 // so a teacher can retry with { postId, retry: true }.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { cors, json } from '../_shared/jbch.ts';
 import { postGyoje } from '../_shared/board.ts';
+import { markGyoje } from '../_shared/sheet.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -44,8 +46,8 @@ Deno.serve(async (req) => {
       })));
     }
 
-    const r = await postGyoje(admin, post);
-    return json({ status: 'ok', jbchPosted: r.uid !== null, jbchUid: r.uid, why: r.why });
+    const [r, sheet] = await Promise.all([postGyoje(admin, post), markGyoje(admin, post)]);
+    return json({ status: 'ok', jbchPosted: r.uid !== null, jbchUid: r.uid, why: r.why, sheet });
   } catch (e) {
     console.error(e);
     return json({ status: 'error', result: '승인 중 문제가 생겼어요.' }, 500);

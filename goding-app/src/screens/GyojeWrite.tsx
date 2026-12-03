@@ -95,7 +95,7 @@ export function GyojeWrite() {
             </div>
           </div>
         ))}
-        <span className="tiny muted">체크하지 않은 학생은 출석 시트에 "불참"으로 기록돼요.</span>
+        <span className="tiny muted">선생님이 승인하면 체크한 학생이 구글 출석부의 그 토요일 칸에 참석으로 표시돼요.</span>
       </section>
 
       <section className="card stack">

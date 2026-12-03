@@ -1,9 +1,13 @@
 import type { ClassScore } from '../api/types';
 
-/** 말씀왕 = (1인 평균 읽은 장 수 + 1인 평균 카톡 공유 횟수) × 참여 비율 */
+/** 토요교제·주일 1회 출석마다 말씀왕 보너스 점수. 서버 0017_attendance_bonus.sql과 같은 값. */
+export const ATTEND_POINTS = 2;
+
+/** 말씀왕 = (1인 평균 읽은 장 수 + 1인 평균 카톡 공유 횟수 + 1인 평균 출석 보너스) × 참여 비율 */
 export function wordScore(s: ClassScore): number {
-  return (s.avgChapters + s.avgShares) * (s.participatingRead / s.members);
+  return wordBase(s) * (s.participatingRead / s.members);
 }
+const wordBase = (s: ClassScore) => s.avgChapters + s.avgShares + (s.avgAttendBonus ?? 0);
 
 /** 목표 시간을 채운 날 하루 0.5시간 보너스, 하루 10분 이상 공부해야 "공부한 날". 서버 0010_study_goal.sql과 같은 값. */
 export const GOAL_BONUS_HOURS = 0.5;
@@ -17,7 +21,7 @@ export function studyScore(s: ClassScore): number {
 
 /** What the score would be if one more member took part — shown to nudge the class. */
 export function wordScoreWithOneMore(s: ClassScore): number {
-  return (s.avgChapters + s.avgShares) * (Math.min(s.members, s.participatingRead + 1) / s.members);
+  return wordBase(s) * (Math.min(s.members, s.participatingRead + 1) / s.members);
 }
 
 /** Ties go to the class with the higher participation ratio, then class id (same order as SQL class_ranking). */

@@ -272,6 +272,11 @@ h1, h2, h3, .title { text-wrap: balance; }
 .row-btn { border: 0; background: none; width: 100%; text-align: left; font: inherit; }
 .list-row.roomy { padding: 14px 0; }
 .icon-tile { width: 38px; height: 38px; border-radius: var(--radius-sm); background: var(--sunk); display: grid; place-items: center; flex: none; }
+.switch { width: 46px; height: 28px; border-radius: 14px; background: var(--line); position: relative; flex: none; transition: background .2s; }
+.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 11px; background: var(--on-fill); box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .2s; }
+.switch.on { background: var(--accent-fill); }
+.switch.on::after { transform: translateX(18px); }
+.divided-top { border-top: 1px solid var(--sunk); border-bottom: 0; padding-bottom: 0; }
 .check-box { width: 26px; height: 26px; border-radius: var(--radius-xs); display: grid; place-items: center; background: var(--sunk); color: var(--on-fill); flex: none; }
 .check-box.on { background: var(--accent-fill); }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 6px; background: var(--danger); }

@@ -18,7 +18,7 @@ const goalText = (sec: number) => { const h = Math.floor(sec / 3600), m = Math.r
 const noWeek: typeof data.weeklyStudy = async () => [];
 
 export function Study() {
-  const { s, startStudy, pauseStudy, completeBlock, takeBreakBible, addExam, removeExam, setStudyGoal, toast } = useApp();
+  const { s, startStudy, pauseStudy, completeBlock, takeBreakBible, addExam, removeExam, setStudyGoal, setFocus, toast } = useApp();
   const { studySec } = useDerived();
   const nav = useNavigate();
   const [, tick] = useState(0);
@@ -71,7 +71,7 @@ export function Study() {
         <span className="num timer-num">{hms(studySec)}</span>
         <div className="stack g6">
           <div className="bar"><i style={{ width: `${(Math.min(blockSec, STUDY_BLOCK_SEC) / STUDY_BLOCK_SEC) * 100}%` }} /></div>
-          <div className="row between tiny muted"><span>이어서 {Math.floor(blockSec / 60)}분</span><span>{s.study.breakDue ? '성경을 읽고 이어서 시작해요' : '화면이 꺼져도 3시간까지는 세요'}</span></div>
+          <div className="row between tiny muted"><span>이어서 {Math.floor(blockSec / 60)}분</span><span>{s.study.breakDue ? '성경을 읽고 이어서 시작해요' : s.study.focus ? '집중 모드 · 다른 앱으로 가면 멈춰요' : '화면이 꺼져도 3시간까지는 세요'}</span></div>
         </div>
         <div className="row g8">
           <button className="btn f1" disabled={!!s.study.breakDue} onClick={() => (running ? pauseStudy() : startStudy())}>
@@ -79,6 +79,13 @@ export function Study() {
           </button>
           <button className="btn grey" onClick={() => { pauseStudy(); setBreakOpen(true); }}>쉬는 시간 보기</button>
         </div>
+        <button className="list-row row-btn divided-top" role="switch" aria-checked={!!s.study.focus} onClick={() => setFocus(!s.study.focus)}>
+          <span className="f1 min0">
+            <span className="bold">집중 모드</span>
+            <span className="tiny muted block">공부하는 동안 화면이 꺼지지 않아요. 다른 앱으로 가거나 화면을 끄면 타이머가 멈추고, 그 시간은 공부 시간에서 빠져요.</span>
+          </span>
+          <span className={`switch ${s.study.focus ? 'on' : ''}`} aria-hidden="true" />
+        </button>
       </section>
 
       <section className="card stack g12">

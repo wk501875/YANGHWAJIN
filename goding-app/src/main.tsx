@@ -22,3 +22,5 @@ createRoot(document.getElementById('root')!).render(
     </HashRouter>
   </StrictMode>,
 );
+// 시작 화면(index.html)은 첫 화면이 그려진 다음 프레임에 걷어요.
+requestAnimationFrame(() => requestAnimationFrame(() => (window as unknown as { __hideSplash?: () => void }).__hideSplash?.()));

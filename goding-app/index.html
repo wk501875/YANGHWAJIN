@@ -12,8 +12,34 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icon.svg" />
     <title>고등부 앱</title>
+    <style>
+      /* 시작 화면: 앱을 완전히 껐다 켤 때만 잠깐 보여요 (탭 안에서 새로 고침하면 바로 들어가요). */
+      #splash { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+        background: #f2f4f6; color: #191f28; font-family: 'Pretendard Variable', Pretendard, -apple-system, system-ui, sans-serif; transition: opacity .35s ease; }
+      #splash img { width: 88px; height: 88px; border-radius: 22px; animation: splash-in .5s ease both; }
+      #splash .t { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; animation: splash-in .5s .08s ease both; }
+      #splash.out { opacity: 0; pointer-events: none; }
+      @keyframes splash-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+      @media (prefers-color-scheme: dark) { #splash { background: #101216; color: #f2f4f6; } }
+      @media (prefers-reduced-motion: reduce) { #splash img, #splash .t { animation: none; } }
+    </style>
   </head>
   <body>
+    <div id="splash" aria-hidden="true"><img src="./icon.svg" alt="" /><div class="t">일산교회 고등부</div></div>
+    <script>
+      (function () {
+        var el = document.getElementById('splash'), seen = false;
+        try { seen = sessionStorage.getItem('launched') === '1'; sessionStorage.setItem('launched', '1'); } catch (e) { /* 저장 안 되면 그냥 보여 줌 */ }
+        if (seen || navigator.webdriver) { el.remove(); return; }
+        // 최소 0.9초 보여 주고, 앱이 그려지면 사라져요. 어떤 일이 있어도 3초 뒤엔 사라져요.
+        window.__hideSplash = function () {
+          var wait = Math.max(0, 900 - performance.now());
+          setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 400); }, wait);
+          window.__hideSplash = function () {};
+        };
+        setTimeout(function () { window.__hideSplash && window.__hideSplash(); }, 3000);
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

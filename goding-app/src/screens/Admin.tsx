@@ -30,6 +30,12 @@ export function Admin() {
   const [note, setNote] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<data.MemberRow | null>(null);
   const [filter, setFilter] = useState('');
+  // 담임 선생님은 학생 현황을 우리 반부터 봐요. 전체로 바꾸면 우리 반이 맨 위.
+  const myClass = u.classId && rows.some((r) => r.who.classId === u.classId) ? u.classId : null;
+  const [allClasses, setAllClasses] = useState(false);
+  const shown = !myClass ? rows
+    : allClasses ? [...rows.filter((r) => r.who.classId === myClass), ...rows.filter((r) => r.who.classId !== myClass)]
+    : rows.filter((r) => r.who.classId === myClass);
 
   const pendingMembers = members.data.filter((m) => !m.approved && (m.classId || m.signupKind));
   const pendingGyoje = gyoje.data.filter((g) => g.gyoje?.status === 'pending');
@@ -155,12 +161,18 @@ export function Admin() {
       <section className="card">
         <div className="card-head"><h3>학생 현황 · 이번 달</h3><span className="tiny muted">{sheetMode ? '출석: 구글 출석부 기준' : '주일 출석은 출석부 연동 후'}</span></div>
         {status.data.sheetWhy && <span className="small danger">출석부를 읽지 못했어요: {status.data.sheetWhy}</span>}
+        {myClass && (
+          <div className="seg mt8" role="group" aria-label="보기 범위">
+            <button aria-pressed={!allClasses} onClick={() => setAllClasses(false)}>우리 반 · {className(myClass)}</button>
+            <button aria-pressed={allClasses} onClick={() => setAllClasses(true)}>전체</button>
+          </div>
+        )}
         {rows.length === 0 && <span className="small muted">승인된 학생이 아직 없어요.</span>}
         <div className="scroll-x">
           <table className="table">
             {rows.length > 0 && <thead><tr>{(sheetMode ? ['이름 · 분반', '토요교제', '주일', '맥체인', '공부'] : ['이름 · 분반', '토요교제', '맥체인', '공부']).map((h) => <th key={h}>{h}</th>)}</tr></thead>}
             <tbody>
-              {rows.map((r) => (
+              {shown.map((r) => (
                 <tr key={r.who.userid}>
                   <td className="nowrap">
                     {r.missedTwo && <span title={sheetMode ? '토요교제 또는 주일 2번 연속 불참' : '토요교제 2번 연속 불참'} className="dot" />}
@@ -175,6 +187,7 @@ export function Admin() {
             </tbody>
           </table>
         </div>
+        {status.data.sheetConfigured && <Link to="/more/attendance" className="btn soft mt8 nodeco">출석 체크하기</Link>}
         <div className="tiny muted mt8">빨간 점: {sheetMode ? '토요교제 또는 주일 2번 연속 불참' : '토요교제 2번 연속 불참'} · 미가입: 분반 편성표에 있지만 아직 앱에 가입하지 않은 학생 ({rows.filter((r) => !r.joined).length}명)</div>
       </section>
 

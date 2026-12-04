@@ -43,6 +43,7 @@ npm run build      # dist/ 에 정적 파일 생성
 | `migrations/0016_attendance_sheet.sql` | 교제록의 출석부 반영 기록 (`gyoje_sheet_at`, `gyoje_sheet_note`) |
 | `functions/attendance` + `_shared/sheet.ts` | 구글 출석부 연동: 학생 현황 읽기, 승인된 교제록 참석자 표시 (설정: `apps-script/README.md`) |
 | `migrations/0017_attendance_bonus.sql` | 말씀왕 출석 보너스: `attendance_marks`, 점수 함수에 `avg_attend_bonus`, 매시간 출석부 동기화 |
+| `migrations/0018_absence_alert.sql` | 연속 불참 알림 cron (`absence-alert`, 일요일 21:10) |
 | `functions/login` | 깨사모 로그인 → 회원정보 → 앱 계정·세션. 비밀번호는 저장하지 않고, 교제록 게시용 hash만 서버에 보관 |
 | `functions/jbch` | 토큰 없이 쓰는 읽기 전용 API 프록시 (토브성경, 교회 일정, 주암송, 집회 일정 등) |
 | `functions/gyoje-approve` | 교사 승인 → 기도제목 생성 → 깨사모 중고등부 게시판에 임원 이름으로 게시 |
@@ -88,8 +89,16 @@ npm run build      # dist/ 에 정적 파일 생성
 | 매일 09:05 | `finalize_awards()` 1일에만 지난달 말씀왕·열공왕 자동 발표 (이미 발표했거나 동점이면 건너뜀) |
 | 5분마다 | `board-sync` 최근 교제록 글의 깨사모 댓글을 앱으로 가져오고, 아직 못 보낸 앱 댓글을 깨사모로 보냄 |
 | 매시 17분 | `attendance-sync` 구글 출석부의 이번 달·지난달 출석을 `attendance_marks`로 옮김 (말씀왕 출석 보너스) |
+| 일요일 21:10 | `absence-alert` 토요교제나 주일을 2번 연속 빠진 학생이 있는 반의 담임 선생님께 학생 수만 알림 (이름은 관리자 홈에서) |
 
 각 작업은 `job_runs`에 기록해 같은 날 두 번 실행돼도 한 번만 보냅니다. 실제로 보내지 않고 대상만 보려면 `select * from remind_unread(true)` 처럼 `true`를 넘기세요.
+
+## 출석 체크 (선생님)
+
+- 더보기 → 출석 체크: 날짜(출석부에 있는 오늘까지의 토/일)와 분반을 고르고 이름을 누르면 구글 출석부 그 칸에 바로 표시돼요. 기본은 우리 반.
+- 다시 누르면 지워져요. 지우기는 `apps-script/attendance.gs`의 `unmark`가 필요해서, 스크립트를 새 버전으로 배포하기 전에는 출석부에서 직접 지워야 해요.
+- 누를 때마다 `attendance_marks`도 바로 맞춰서 말씀왕 출석 보너스가 다음 동기화를 기다리지 않아요.
+- 관리자 홈 학생 현황은 담임 선생님이면 우리 반부터 보여요 (전체로 바꾸면 우리 반이 맨 위).
 
 ## 말씀왕 출석 보너스 (0017_attendance_bonus.sql)
 

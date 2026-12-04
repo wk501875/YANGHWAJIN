@@ -493,6 +493,53 @@ export async function sheetAttendance(): Promise<{ configured: boolean; months: 
   const months = [m === 1 ? ym(y - 1, 12) : ym(y, m - 1), ym(y, m)];
   return callFunction('attendance', { action: 'read', months });
 }
+// ---------------------------------------------------------------- 출석 체크 (선생님)
+
+export type AttendDay = { day: string; kind: 'sat' | 'sun' };
+export type AttendStudent = { name: string; cls: string; sat: Record<string, boolean>; sun: Record<string, boolean> };
+export interface AttendanceSheet { configured: boolean; why?: string; days: AttendDay[]; students: AttendStudent[] }
+
+/** 지난달·이번 달 출석부를 학생(분반+이름)별로 합치고, 출석부에 있는 오늘까지의 토/일 날짜를 최근 순으로. */
+export function mergeAttendance(months: SheetMonths): Pick<AttendanceSheet, 'days' | 'students'> {
+  const by = new Map<string, AttendStudent>();
+  for (const x of Object.values(months).flat()) {
+    const k = `${x.cls}\u0000${x.name}`;
+    const cur = by.get(k) ?? { name: x.name, cls: x.cls, sat: {}, sun: {} };
+    Object.assign(cur.sat, x.sat); Object.assign(cur.sun, x.sun); by.set(k, cur);
+  }
+  const students = [...by.values()];
+  const days = new Map<string, AttendDay>();
+  for (const st of students) for (const kind of ['sat', 'sun'] as const) for (const day of Object.keys(st[kind])) days.set(`${day}|${kind}`, { day, kind });
+  return { students, days: [...days.values()].sort((a, b) => b.day.localeCompare(a.day)) };
+}
+
+let mockAttend: SheetMonths | null = null;
+function mockMonths(): SheetMonths {
+  if (mockAttend) return mockAttend;
+  const today = new Date(Date.now() + 9 * 3600e3); today.setUTCHours(0, 0, 0, 0);
+  const back = (dow: number, weeks: number) => { const d = new Date(today); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() - dow + 7) % 7) - 7 * weeks); return d.toISOString().slice(0, 10); };
+  const list = mock.STUDENTS.map((r) => ({
+    name: r.who.name, cls: mock.CLASSES.find((c) => c.id === r.who.classId)?.name ?? '',
+    sat: Object.fromEntries(r.saturday.map((v, i) => [back(6, 3 - i), !!v])), sun: Object.fromEntries(r.sunday.map((v, i) => [back(0, 3 - i), !!v])),
+  }));
+  return (mockAttend = { [today.toISOString().slice(0, 7)]: list });
+}
+
+export async function attendanceSheet(): Promise<AttendanceSheet> {
+  if (!supabase) return { configured: true, ...mergeAttendance(mockMonths()) };
+  const r = await sheetAttendance();
+  return { configured: r.configured, why: r.why, ...mergeAttendance(r.months ?? {}) };
+}
+
+/** 한 학생의 그 날짜 칸을 참석으로 표시하거나 지운다 (구글 출석부에 바로 반영). */
+export async function checkAttendance(a: { date: string; kind: 'sat' | 'sun'; name: string; cls: string; present: boolean }): Promise<void> {
+  if (!supabase) {
+    for (const x of Object.values(mockMonths()).flat()) if (x.name === a.name && x.cls === a.cls) x[a.kind][a.date] = a.present;
+    return;
+  }
+  await callFunction('attendance', { action: 'check', ...a });
+}
+
 export async function reviseGyoje(postId: string, note: string) {
   if (!supabase) { const g = M.gyoje.find((x) => x.id === postId); if (g?.gyoje) g.gyoje.status = 'revise'; void note; return; }
   check(await db().from('posts').update({ gyoje_status: 'revise', gyoje_note: note }).eq('id', postId), '수정 요청');

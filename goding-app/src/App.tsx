@@ -20,6 +20,7 @@ import { Suggest } from './screens/Suggest';
 import { Calendar } from './screens/Calendar';
 import { OfficerBoard } from './screens/OfficerBoard';
 import { Admin } from './screens/Admin';
+import { Attendance } from './screens/Attendance';
 import { GyojeWrite } from './screens/GyojeWrite';
 import { Notifications } from './screens/Notifications';
 
@@ -216,6 +217,7 @@ export function App() {
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/more/officer" element={u.role === 'student' ? <Navigate to="/more" /> : <OfficerBoard />} />
         <Route path="/more/admin" element={u.role === 'teacher' || u.role === 'admin' ? <Admin /> : <Navigate to="/more" />} />
+        <Route path="/more/attendance" element={u.role === 'teacher' || u.role === 'admin' ? <Attendance /> : <Navigate to="/more" />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     );

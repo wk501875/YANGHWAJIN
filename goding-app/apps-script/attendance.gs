@@ -11,6 +11,8 @@
  *           → 고등 학생별 토요교제/주일 출석 (날짜별 참석 여부)
  *  - mark : { action: 'mark', date: '2026-12-05', kind: 'sat', names: ['홍길동'], classes: { '홍길동': '고등형제 1학년' } }
  *           → 그 날짜 토요교제 칸에 참석 표시. 지우지는 않습니다 (손으로 쓴 칸, 다른 교제록 표시 유지).
+ *  - unmark: { action: 'unmark', date, kind: 'sat'|'sun', names, classes }
+ *           → 앱의 출석 체크 화면에서 선생님이 잘못 누른 참석 표시를 지울 때만 씁니다.
  *
  * 시트 모양 (월마다 탭 하나, A1에 "2026 12월 중고등부 출석현황"):
  *   분반 | 이름 | 구역 | 12.5(토) | 12.6(일) | ... | 소계
@@ -150,7 +152,7 @@ function doPost(e) {
       return reply({ ok: true, months: months });
     }
 
-    if (body.action === 'mark') {
+    if (body.action === 'mark' || body.action === 'unmark') {
       var lock = LockService.getScriptLock(); lock.waitLock(20000);
       try {
         var d = String(body.date).split('-').map(Number);
@@ -159,6 +161,14 @@ function doPost(e) {
         var values = sheet.getDataRange().getValues();
         var layout = findLayout(values);
         var plan = planMarks(layout, d[0], body.date, body.kind || 'sat', body.names, body.classes);
+        if (body.action === 'unmark') {
+          var removed = 0;
+          plan.cells.forEach(function (c) {
+            if (!isPresent(values[c.row][c.col])) return; // 이미 비어 있거나 불참 표시
+            sheet.getRange(c.row + 1, c.col + 1).setValue(''); removed++;
+          });
+          return reply({ ok: true, tab: sheet.getName(), marked: plan.matched.length, removed: removed, unmatched: plan.unmatched });
+        }
         var firstHigh = layout.students.filter(function (s) { return s.section === '고등'; })[0];
         var formula = firstHigh && layout.subtotalCol >= 0 ? sheet.getRange(firstHigh.row + 1, layout.subtotalCol + 1).getFormula() : '';
         var mark = chooseMark(values, layout, formula);

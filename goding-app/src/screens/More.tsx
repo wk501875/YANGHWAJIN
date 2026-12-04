@@ -16,7 +16,10 @@ export function More() {
     ['/notifications', 'bell', '알림', '알림함과 휴대폰 알림 켜기'],
   ];
   if (u.role !== 'student') items.push(['/more/officer', 'users', '임원 게시판', '임원과 교사만 볼 수 있어요']);
-  if (u.role === 'teacher' || u.role === 'admin') items.push(['/more/admin', 'shield', '관리자 홈', '승인 · 학생 현황 · 시상']);
+  if (u.role === 'teacher' || u.role === 'admin') {
+    items.push(['/more/attendance', 'check', '출석 체크', '토요교제 · 주일 출석부에 바로 표시']);
+    items.push(['/more/admin', 'shield', '관리자 홈', '승인 · 학생 현황 · 시상']);
+  }
 
   return (
     <main className="page">

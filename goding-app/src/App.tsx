@@ -163,6 +163,62 @@ function useStudyGuard() {
   }, [completeBlock, rollDay, markGoalToast, markSuggested, toast]);
 }
 
+const FOCUS_ALIVE = 'focus-alive';
+const FOCUS_RESUME_MS = 30 * 60e3; // 30분 안에 돌아오면 이어서 세고, 더 오래면 멈춘 채로 둬요
+const aliveAt = () => { try { return Number(localStorage.getItem(FOCUS_ALIVE)) || 0; } catch { return 0; } };
+
+/** 집중 모드. 웹앱은 다른 앱을 막을 수 없어서, 대신 공부 중에 화면이 꺼지지 않게 잡아 두고
+ * 다른 앱으로 가면(또는 화면을 끄면) 그 순간 타이머를 멈춰요. 그 시간은 공부 시간에 안 들어가요. */
+function useFocusMode() {
+  const { s, pauseStudy, focusBack, toast } = useApp();
+  const st = useRef(s.study);
+  st.current = s.study;
+  const focus = !!s.study.focus;
+  const running = !!s.study.runningSince;
+
+  // 화면 꺼짐 막기 (지원하는 휴대폰만). 앱이 다시 보이면 다시 잡아요: 앱을 떠나면 휴대폰이 놓아 버려요.
+  useEffect(() => {
+    const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock;
+    if (!focus || !running || !wl) return;
+    let lock: { release(): Promise<void> } | null = null; let done = false;
+    const grab = () => {
+      if (document.visibilityState !== 'visible') return;
+      wl.request('screen').then((l) => { if (done) void l.release(); else lock = l; }).catch(() => undefined);
+    };
+    grab();
+    document.addEventListener('visibilitychange', grab);
+    return () => { done = true; document.removeEventListener('visibilitychange', grab); void lock?.release().catch(() => undefined); };
+  }, [focus, running]);
+
+  useEffect(() => {
+    if (!focus) return;
+    const beat = () => { if (document.visibilityState === 'visible') try { localStorage.setItem(FOCUS_ALIVE, String(Date.now())); } catch { /* 저장 안 됨 */ } };
+    const back = () => {
+      const cur = st.current, now = Date.now(), alive = aliveAt();
+      // 떠날 때 멈추지 못했으면 (앱이 바로 잠들었거나 꺼졌으면) 마지막으로 보이던 때 떠난 걸로 봐요.
+      let awayAt = cur.awayAt;
+      if (awayAt === undefined && cur.runningSince && alive && now - alive > 10e3) { awayAt = Math.max(alive, cur.runningSince); pauseStudy(awayAt, true); }
+      beat();
+      if (awayAt === undefined) return;
+      const min = Math.round((now - awayAt) / 60e3);
+      const resume = now - awayAt <= FOCUS_RESUME_MS && !cur.breakDue;
+      focusBack(resume);
+      toast(resume
+        ? `${min ? `다른 앱에 ${min}분 다녀왔어요` : '잠깐 다른 앱에 다녀왔어요'}. 그 시간은 빼고 이어서 셀게요`
+        : '다른 앱에 오래 있어서 공부를 멈췄어요. 이어 하려면 공부 시작을 눌러요');
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') { if (st.current.runningSince) pauseStudy(Date.now(), true); }
+      else back();
+    };
+    back(); // 앱을 새로 켰을 때도 확인
+    const id = window.setInterval(beat, 2000);
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pagehide', onVis);
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pagehide', onVis); };
+  }, [focus, pauseStudy, focusBack, toast]);
+}
+
 /** After a study break the student reads the Bible; this bar brings them back to the next hour. */
 function ResumeBar() {
   const { s, resumeStudy, dismissResume } = useApp();
@@ -195,6 +251,7 @@ export function App() {
   const u = s.user;
   useProfileSync();
   useStudyGuard();
+  useFocusMode();
   useQueueFlush();
 
   let body;

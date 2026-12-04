@@ -24,7 +24,7 @@ interface State {
   streakBase: number; // days before the first local record
   sharedOn: Record<string, true>;
   highlights: Record<string, 'yellow' | 'mint' | 'blue'>;
-  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number; resumePending?: boolean; breakDue?: boolean; breaksToday?: number; goalSec?: number; goalToastDay?: string; suggested?: number };
+  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number; resumePending?: boolean; breakDue?: boolean; breaksToday?: number; goalSec?: number; goalToastDay?: string; suggested?: number; focus?: boolean; awayAt?: number };
   exams: Array<{ start: string; end: string }>;
 }
 
@@ -186,7 +186,7 @@ function useStoreValue() {
     startStudy() { update((p) => (p.study.breakDue ? {} : { study: { ...p.study, runningSince: Date.now(), resumePending: false, blockStart: p.study.blockStart || 0 } })); },
     /** Stop the timer. Time counts up to `at` (default now) but never past the end of the current hour,
      * so a phone left running while the screen is off is credited for at most the rest of that hour. */
-    pauseStudy(at?: number) {
+    pauseStudy(at?: number, away?: boolean) {
       update((p) => {
         const st = rolledStudy(p.study, Date.now());
         if (!st.runningSince) return st === p.study ? {} : { study: st };
@@ -194,8 +194,17 @@ function useStoreValue() {
         const add = Math.min((end - st.runningSince) / 1000, Math.max(0, STUDY_BLOCK_SEC - st.blockStart));
         const todaySec = Math.min(STUDY_DAILY_CAP_SEC, st.todaySec + add);
         const counted = todaySec - st.todaySec;
-        return { study: { ...st, runningSince: null, todaySec, blockStart: st.blockStart + add, totalHours: addHours(st.totalHours, counted) } };
+        return { study: { ...st, runningSince: null, todaySec, blockStart: st.blockStart + add, totalHours: addHours(st.totalHours, counted), awayAt: away ? end : undefined } };
       });
+    },
+    /** 집중 모드: 공부 중에 다른 앱으로 가면 화면이 꺼지지 않게 잡아 두던 것을 놓고, 떠난 순간까지만 세요. */
+    setFocus(on: boolean) {
+      try { localStorage.setItem('focus-alive', String(Date.now())); } catch { /* 저장 안 됨 */ } // 켜는 순간부터 지켜봐요
+      update((p) => ({ study: { ...p.study, focus: on, awayAt: undefined } }));
+    },
+    /** 다른 앱에서 돌아옴: 멈춘 자리에서 다시 세거나(resume), 그냥 멈춘 채로 둬요. */
+    focusBack(resume: boolean) {
+      update((p) => (p.study.awayAt === undefined ? {} : { study: { ...p.study, awayAt: undefined, ...(resume && !p.study.breakDue && !p.study.runningSince ? { runningSince: Date.now() } : {}) } }));
     },
     /** The hour is full: stop the timer (crediting exactly that hour) and require the Bible break before the next one. */
     completeBlock() {

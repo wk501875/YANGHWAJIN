@@ -8,6 +8,9 @@ import { className, PageHead } from '../components/ui';
 const dayKey = (d: data.AttendDay) => `${d.day}|${d.kind}`;
 const dayLabel = (d: data.AttendDay) => { const [, m, dd] = d.day.split('-').map(Number); return `${m}.${dd} ${d.kind === 'sat' ? '토' : '주일'}`; };
 
+/** 다음 토요일 (KST, 오늘이 토요일이면 오늘) → "12.5" */
+const nextSat = () => { const d = new Date(Date.now() + 9 * 3600e3); d.setUTCDate(d.getUTCDate() + ((6 - d.getUTCDay() + 7) % 7)); return `${d.getUTCMonth() + 1}.${d.getUTCDate()}`; };
+
 /** 선생님 출석 체크: 날짜와 분반을 고르고 학생 이름을 누르면 구글 출석부의 그 칸에 바로 표시돼요. */
 export function Attendance() {
   const { s, toast } = useApp();
@@ -43,7 +46,11 @@ export function Attendance() {
       {!sheet.data.configured && <section className="card"><span className="small muted">구글 출석부 연동 전이에요. 관리자에게 연동을 부탁해 주세요.</span></section>}
       {sheet.data.why && <section className="card"><span className="small danger">출석부를 읽지 못했어요: {sheet.data.why}</span></section>}
       {sheet.data.configured && !sheet.loading && !sheet.data.why && days.length === 0 && (
-        <section className="card"><span className="small muted">이번 달 출석부 탭을 찾지 못했어요. 출석부에 새 달 탭을 만들고 A1에 "2027 1월"처럼 연도와 월을 적어 주세요.</span></section>
+        <section className="card stack g6">
+          {students.length > 0
+            ? <><b>{nextSat()} 토요일부터 체크할 수 있어요</b><span className="small muted">출석부에 이번 달 탭은 있는데, 아직 지난 토요일·주일이 없어요. 그날이 되면 여기에 날짜가 생겨요.</span></>
+            : <span className="small muted">이번 달 출석부 탭을 찾지 못했어요. 출석부에 새 달 탭을 만들고 A1에 "2027 1월"처럼 연도와 월을 적어 주세요.</span>}
+        </section>
       )}
       {sheet.loading && days.length === 0 && <section className="card"><span className="small muted">출석부를 불러오는 중이에요…</span></section>}
 

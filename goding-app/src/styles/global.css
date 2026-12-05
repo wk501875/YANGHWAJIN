@@ -272,6 +272,11 @@ h1, h2, h3, .title { text-wrap: balance; }
 .row-btn { border: 0; background: none; width: 100%; text-align: left; font: inherit; }
 .list-row.roomy { padding: 14px 0; }
 .icon-tile { width: 38px; height: 38px; border-radius: var(--radius-sm); background: var(--sunk); display: grid; place-items: center; flex: none; }
+.search-entry { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface); color: var(--muted); font-size: 15px; }
+mark.hit { background: var(--hl-yellow); color: inherit; border-radius: 3px; padding: 0 1px; }
+.search-hit { align-items: flex-start; }
+.accent-ink { color: var(--accent); }
+.verse.target { background: var(--hl-yellow); }
 .video-row { display: flex; gap: 12px; align-items: center; padding: 4px 0; }
 .video-thumb { position: relative; width: 112px; aspect-ratio: 16 / 9; border-radius: var(--radius-xs); overflow: hidden; background: var(--sunk); flex: none; }
 .video-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }

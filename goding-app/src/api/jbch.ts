@@ -7,7 +7,7 @@
 // Without Supabase settings the app runs on the example data in ./mock.ts.
 
 import type { Chapter, Member, Verse } from './types';
-import { segmentCodes } from '../lib/mccheyne';
+import { BOOK_NAMES, segmentCodes } from '../lib/mccheyne';
 import * as mock from './mock';
 import { callFunction, supabase } from './supabase';
 
@@ -70,6 +70,21 @@ export async function getReading(c: Chapter): Promise<Verse[]> {
     console.warn('Bible fetch failed', e);
     throw new Error('인터넷에 연결되지 않았어요. 연결되면 다시 열어 주세요.');
   }
+}
+
+// ---------------------------------------------------------------- 성경 검색
+
+export interface SearchHit { code: string; book: number; chapter: number; paragraph: number; sentence: string; bookName: string }
+
+/** 토브성경 본문 검색. 흔한 단어는 수천 구절이라 화면에서 나눠 보여 줘요. */
+export async function searchBible(keyword: string): Promise<SearchHit[]> {
+  const q = keyword.trim();
+  if (!q) return [];
+  if (!supabase) return mock.searchBible(q);
+  type Row = { code: string; book: string; chapter: string; paragraph: string; sentence: string; bookname: string };
+  const r = await proxy<{ result?: Row[] } | Row[]>('/in/load_bible.php', { keyword: q, langCode: 'kor' });
+  const rows = Array.isArray(r) ? r : r.result ?? [];
+  return rows.map((v) => ({ code: String(v.code), book: Number(v.book), chapter: Number(v.chapter), paragraph: Number(v.paragraph), sentence: v.sentence, bookName: BOOK_NAMES[Number(v.book) - 1] ?? v.bookname }));
 }
 
 // ---------------------------------------------------------------- 말씀 영상 (선교회 "궁금해요")

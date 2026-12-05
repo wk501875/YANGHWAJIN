@@ -36,7 +36,8 @@ export function Bible() {
     <main className="page">
       <div className="topbar"><span className="title">성경읽기</span><span className="small muted">맥체인 1년 읽기표</span></div>
       <div className="row g8">
-        <Link to="/bible/search" className="search-entry nodeco f1"><Icon name="search" size={18} /> 성경에서 단어 찾기</Link>
+        <Link to="/bible/search" className="search-entry nodeco f1"><Icon name="search" size={18} /> 성경 검색</Link>
+        <Link to="/bible/dic" className="search-entry nodeco ink"><Icon name="tag" size={18} /> 사전</Link>
         <Link to="/bible/books" className="search-entry nodeco ink"><Icon name="book" size={18} /> 성경 전체</Link>
       </div>
 

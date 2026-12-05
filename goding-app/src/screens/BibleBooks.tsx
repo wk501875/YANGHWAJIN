@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import * as tov from '../api/tov';
 import { BOOK_CHAPTERS, BOOK_NAMES } from '../lib/mccheyne';
 import { Icon } from '../components/Icon';
 import { PageHead } from '../components/ui';
@@ -20,6 +22,9 @@ export function BibleBooks() {
   const [params, setParams] = useSearchParams();
   const book = Math.min(66, Math.max(0, Number(params.get('b')) || 0));
   const last = readLast();
+  const [info, setInfo] = useState<tov.BookInfo | null>(null);
+  const [openGuide, setOpenGuide] = useState<string | null>(null);
+  useEffect(() => { setInfo(null); setOpenGuide(null); if (book) tov.bookInfo(book).then(setInfo).catch(() => undefined); }, [book]);
 
   if (book) {
     const n = BOOK_CHAPTERS[book - 1];
@@ -33,6 +38,25 @@ export function BibleBooks() {
             ))}
           </div>
         </section>
+        {info?.guide && info.guide.length > 0 && (
+          <section className="card stack g4">
+            <div className="card-head"><h3>{info.name} 개요</h3><span className="tiny muted">{info.section}</span></div>
+            {info.guide.map((g) => (
+              <div key={g.title} className="divided-top">
+                <button className="list-row row-btn" aria-expanded={openGuide === g.title} onClick={() => setOpenGuide(openGuide === g.title ? null : g.title)}>
+                  <span className="f1 semi">{g.title}</span><span className={openGuide === g.title ? 'chev open' : 'chev'}><Icon name="next" size={16} /></span>
+                </button>
+                {openGuide === g.title && <p className="dic-text pb8">{g.text}</p>}
+              </div>
+            ))}
+            {info.lectures?.filter((x) => tov.sermonUrl(x)).map((x, k) => (
+              <a key={k} href={tov.sermonUrl(x)} target="_blank" rel="noopener noreferrer" className="list-row nodeco inherit divided-top">
+                <Icon name="play" size={16} />
+                <span className="f1 min0"><span className="semi">{x.ref} 강의</span><span className="tiny muted block">{[x.speaker, x.date?.slice(0, 4)].filter(Boolean).join(' · ')}</span></span>
+              </a>
+            ))}
+          </section>
+        )}
       </main>
     );
   }

@@ -133,3 +133,9 @@ export const STUDENTS = [
   { who: PEOPLE.minseo, sunday: [1, 1, 1, 1], saturday: [1, 1, 1, 1], chapters: 112, hours: 29 },
   { who: PEOPLE.seoyeon, sunday: [1, 1, 1, 0], saturday: [1, 1, 0, 0], chapters: 71, hours: 18 },
 ];
+
+/** 예시 데이터: 오늘 첫 번째 읽기에만 말씀 영상 하나 (실제로는 선교회 "궁금해요"에서 그 장을 다룬 영상). */
+export function videosFor(book: number, chapters: number[]): Array<{ id: string; title: string; speaker: string; thumb: string; url: string; chapter: number }> {
+  if (book > 39) return [];
+  return [{ id: 'demo', title: '이 장에서 하나님이 하시려는 일은 무엇일까? (예시 영상)', speaker: '예시 강사', thumb: '', url: 'https://www.jbch.org/ko/faq/', chapter: chapters[0] }];
+}

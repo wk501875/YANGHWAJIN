@@ -46,7 +46,9 @@ export function Reader() {
   const c = chapters[i];
   const [verses, setVerses] = useState<Verse[] | null>(null);
   const [err, setErr] = useState('');
+  const [videos, setVideos] = useState<jbch.ChapterVideo[]>([]);
   const [picked, setPicked] = useState<string[]>([]); // verse codes; tap to add or remove
+  const chaptersMulti = jbch.chaptersOf(c).length > 1;
   const doneList = s.readDone[day] ?? [];
   const done = doneList.includes(i);
 
@@ -56,6 +58,8 @@ export function Reader() {
     setVerses(null);
     setErr('');
     jbch.getReading(c).then(setVerses).catch((e) => setErr(e.message || '본문을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'));
+    setVideos([]);
+    jbch.chapterVideos(c).then(setVideos).catch(() => undefined); // 영상은 덤: 못 불러와도 조용히 넘어가요
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c.ref]);
 
@@ -140,6 +144,24 @@ export function Reader() {
           );
         })}
       </article>
+
+      {videos.length > 0 && (
+        <section className="card stack g10">
+          <div className="card-head"><h3>이 장 말씀 영상</h3><span className="tiny muted">선교회 궁금해요</span></div>
+          {videos.map((v) => (
+            <a key={v.id} href={v.url} target="_blank" rel="noopener noreferrer" className="video-row nodeco inherit">
+              <span className="video-thumb">
+                {v.thumb && <img src={v.thumb} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+                <span className="video-play"><Icon name="play" size={16} /></span>
+              </span>
+              <span className="f1 min0">
+                <span className="semi clamp2">{v.title}</span>
+                <span className="tiny muted block mt4">{v.speaker}{chaptersMulti ? ` · ${v.chapter}${c.book === 19 ? '편' : '장'}` : ''}</span>
+              </span>
+            </a>
+          ))}
+        </section>
+      )}
 
       {sel.length > 0 && (
         <section className="card stack float-card">

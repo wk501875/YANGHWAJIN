@@ -75,6 +75,7 @@ npm run build      # dist/ 에 정적 파일 생성
 - 모든 요청: `dev_name`, `tokenId` (서버에서만 붙임). 회원 기능은 로그인 `hash` 필요.
 - 로그인 `/in/login.php` 응답은 `output=1`일 때 JSON (`result`, `hash`).
 - 로그인 `/in/login.php` → `hash`. 회원정보 `/in/member_json.php` (이름·성별·교회·생일·프로필 사진).
+- 말씀 영상: 선교회 "궁금해요" `/in/jbch_faq_post_json.php`를 `keyword=책이름+장(시편은 편)`, `only_video=1`로 찾고, 태그·제목에 그 장이 정확히 있는 공개 유튜브 영상만 성경 읽기 화면에 보여 줌 (기기에 하루 저장).
 - 토브성경 `/in/load_bible.php`: `bCode`=시작 절 코드, `eCode`=끝 절 코드 (책2+장3+절3). 한 장 = `19145001`~`19145999`.
 - 일산교회 `chId`=86, 일산 교회학교 중고등부 게시판 `boardId`=12962.
 - 교제록: 첨부 `/in/boardb_upload_json.php`(파일당 1번) → 글쓰기 `/in/boardb_write_json.php`. 수정 API 없음(삭제 후 재등록).

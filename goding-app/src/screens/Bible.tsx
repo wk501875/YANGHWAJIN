@@ -4,6 +4,8 @@ import { dateKey, fromKey, readingFor } from '../lib/mccheyne';
 import { Icon } from '../components/Icon';
 import { shareRange } from '../lib/share';
 import { WEEKDAYS } from '../components/ui';
+import { useRemote } from '../lib/useRemote';
+import * as jbch from '../api/jbch';
 
 const label = (d: Date) => `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}`;
 const shift = (key: string, n: number) => { const d = fromKey(key); d.setDate(d.getDate() + n); return dateKey(d); };
@@ -18,6 +20,8 @@ export function Bible() {
   const q = isToday ? '' : `?d=${day}`;
   const chapters = readingFor(fromKey(day));
   const done = s.readDone[day] ?? [];
+  // 말씀 영상이 있는 장 (못 불러오면 표시만 안 해요)
+  const { data: videoCounts } = useRemote(() => Promise.all(chapters.map((c) => jbch.chapterVideos(c).then((v) => v.length).catch(() => 0))), [0, 0, 0, 0], [day]);
   const go = (key: string) => setParams(key === todayKey ? {} : { d: key }, { replace: true });
 
   // 밀린 읽기: the last 7 days before today that are not finished (exam days excluded).
@@ -51,7 +55,7 @@ export function Bible() {
                 </span>
                 <span className="f1 min0">
                   <span className={`fs17 semi ${on ? 'ink-muted' : 'ink'}`}>{c.ref}</span>
-                  <span className="tiny muted block">{i < 2 ? '가정' : '개인'} 읽기 {i % 2 + 1}</span>
+                  <span className="tiny muted block">{i < 2 ? '가정' : '개인'} 읽기 {i % 2 + 1}{videoCounts[i] > 0 && <span className="tag ml6"><Icon name="play" size={11} /> 영상</span>}</span>
                 </span>
                 <span className="small muted">{on ? '읽음' : '읽기'}</span>
                 <Icon name="next" size={18} />

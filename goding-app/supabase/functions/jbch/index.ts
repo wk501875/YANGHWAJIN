@@ -12,6 +12,9 @@ const ALLOW = new Set([
   '/ex/church_meeting.php',    // 정기모임
   '/ex/church_notice.php',     // 공지사항
   '/in/load_category_board.php', // 게시판 목록 (교제록 게시판 ID 찾기)
+  '/in/jbch_faq_menu_json.php',  // 궁금해요(선교회 Q&A 영상) 메뉴
+  '/in/jbch_faq_tag_json.php',   // 궁금해요 태그
+  '/in/jbch_faq_post_json.php',  // 궁금해요 게시물 (영상 정보 포함)
 ]);
 
 Deno.serve(async (req) => {

@@ -5,3 +5,4 @@ dist
 *.log
 *.tsbuildinfo
 supabase/private/
+public/tov/

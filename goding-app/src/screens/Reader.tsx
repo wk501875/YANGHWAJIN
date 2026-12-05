@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useBackClose } from '../lib/nav';
 import type { Verse } from '../api/types';
 import * as jbch from '../api/jbch';
+import * as tov from '../api/tov';
+import { DicSheet } from '../components/DicSheet';
 import { useApp } from '../store/AppStore';
 import { BOOK_CHAPTERS, chapterRef, dateKey, fromKey, readingFor } from '../lib/mccheyne';
 import { copyText, shareVerse } from '../lib/share';
@@ -55,6 +57,10 @@ export function Reader() {
   const [err, setErr] = useState('');
   const [videos, setVideos] = useState<jbch.ChapterVideo[]>([]);
   const [picked, setPicked] = useState<string[]>([]); // verse codes; tap to add or remove
+  const [notes, setNotes] = useState<Record<number, tov.ChapterNotes>>({}); // 장 번호 → 토브성경 자료
+  const [word, setWord] = useState<string | null>(null);
+  const [knows, setKnows] = useState<((w: string) => boolean) | null>(null); // 사전에 있는 단어만 보여 줘요
+  const [moreSermons, setMoreSermons] = useState(false);
   const chaptersMulti = jbch.chaptersOf(c).length > 1;
   const doneList = s.readDone[day] ?? [];
   const done = doneList.includes(i);
@@ -67,6 +73,12 @@ export function Reader() {
     jbch.getReading(c).then(setVerses).catch((e) => setErr(e.message || '본문을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'));
     setVideos([]);
     jbch.chapterVideos(c).then(setVideos).catch(() => undefined); // 영상은 덤: 못 불러와도 조용히 넘어가요
+    setNotes({}); setMoreSermons(false);
+    if (c.book) {
+      Promise.all(jbch.chaptersOf(c).map((ch) => tov.chapterNotes(c.book, ch).catch(() => null)))
+        .then((l) => { if (l.some((x) => x?.tags)) tov.dicKnows().then((f) => setKnows(() => f)).catch(() => undefined); return l; })
+        .then((l) => setNotes(Object.fromEntries(l.filter((x): x is tov.ChapterNotes => !!x).map((x) => [x.c, x]))));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c.ref]);
 
@@ -79,6 +91,8 @@ export function Reader() {
     if (verses && target) document.getElementById(`v-${target}`)?.scrollIntoView({ block: 'center' });
   }, [verses, target]);
 
+  // 설교: 최근 것부터 (여러 장이면 장 순서대로 모아서)
+  const sermons = useMemo(() => Object.values(notes).flatMap((n) => [...(n.sermons ?? [])].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))), [notes]);
   const sel = useMemo(() => (verses ?? []).filter((v) => picked.includes(v.code)), [verses, picked]);
   const ref = refOf(c.bookName ?? '', sel);
   const clear = () => setPicked([]);
@@ -147,6 +161,11 @@ export function Reader() {
           return (
             <div className="contents" key={v.code}>
               {newChapter && <div className="tiny muted bold verse-chapter">{v.chapter}{c.book === 19 ? '편' : '장'}</div>}
+              {notes[v.chapter]?.headings?.filter((x) => x.v === v.paragraph).map((x) => (
+                <h4 key={x.text} className="verse-heading">{x.text}
+                  {x.refs?.map((r) => <Link key={r.code} className="heading-ref" to={`/bible/${Number(r.code.slice(0, 2))}/${Number(r.code.slice(2, 5))}?v=${r.code}`} state={loc.state}>{r.text}</Link>)}
+                </h4>
+              ))}
               <button
                 type="button"
                 onClick={() => toggle(v)}
@@ -158,6 +177,11 @@ export function Reader() {
                 <span className="num verse-no">{v.paragraph}</span>
                 <span>{v.sentence}</span>
               </button>
+              {knows && notes[v.chapter]?.tags?.[v.paragraph]?.some(knows) && (
+                <div className="verse-words">
+                  {notes[v.chapter].tags![v.paragraph].filter(knows).map((w) => <button key={w} type="button" className="word-chip" onClick={() => setWord(w)} aria-label={`성경사전 ${w}`}>{w}</button>)}
+                </div>
+              )}
             </div>
           );
         })}
@@ -180,6 +204,27 @@ export function Reader() {
           ))}
         </section>
       )}
+
+      {sermons.length > 0 && (
+        <section className="card stack g10">
+          <div className="card-head"><h3>이 장 설교</h3><span className="tiny muted">{sermons.length}편 · 토브성경</span></div>
+          {sermons.slice(0, moreSermons ? undefined : 4).map((x, k) => (
+            <a key={`${x.id}-${k}`} href={tov.sermonUrl(x)} target="_blank" rel="noopener noreferrer" className="video-row nodeco inherit">
+              <span className="video-thumb">
+                {tov.sermonThumb(x) && <img src={tov.sermonThumb(x)} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+                <span className="video-play"><Icon name="play" size={16} /></span>
+              </span>
+              <span className="f1 min0">
+                <span className="semi clamp2">{x.title ?? x.ref}</span>
+                <span className="tiny muted block mt4">{[x.ref, x.speaker, x.date?.slice(0, 4)].filter(Boolean).join(' · ')}</span>
+              </span>
+            </a>
+          ))}
+          {sermons.length > 4 && <button className="btn soft sm" onClick={() => setMoreSermons(!moreSermons)}>{moreSermons ? '접기' : `${sermons.length - 4}편 더 보기`}</button>}
+        </section>
+      )}
+
+      <DicSheet word={word} onClose={() => setWord(null)} />
 
       {sel.length > 0 && (
         <section className="card stack float-card">

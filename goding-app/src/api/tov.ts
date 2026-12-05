@@ -1,18 +1,41 @@
 // 토브성경(bible.jbch.org) 자료: 장 제목, 구절 단어, 설교 링크, 책 개요, 성경사전.
-// 선교회 허락을 받아 옮겨 온 정적 JSON이에요 (public/tov/, 만드는 법은 public/tov/README.md).
+// 선교회 허락을 받아 옮겨 온 JSON이에요. 토브성경은 로그인해야 보이는 자료라 Supabase 비공개 보관함 'tov'에 두고,
+// 앱에 로그인한 사람만 받아요 (0019_tov_bucket.sql). 형식은 scripts/tov/FORMAT.md.
+import { supabase } from './supabase';
 
 export type Sermon = { id: number | null; ref: string; title?: string; kind?: string; date?: string; speaker?: string; youtube?: string; video?: string; audio?: string };
 export type ChapterNotes = { c: number; title?: string; headings?: Array<{ v: number; text: string }>; tags?: Record<string, string[]>; sermons?: Sermon[] };
 export type BookInfo = { book: number; name: string; short: string; testament: string; section: string; chapters: number; guide?: Array<{ title: string; text: string }>; lectures?: Sermon[] };
 export type DicWord = { id: number; word: string; eng?: string; eng2?: string; hanja?: string };
 
-const base = `${import.meta.env.BASE_URL}tov/`;
 const memo = new Map<string, Promise<unknown>>();
+const CACHE = 'tov-v1'; // 한 번 받은 파일은 기기에 저장해서 다시 받지 않고, 인터넷이 없어도 보여 줘요
+const key = (path: string) => `${location.origin}/__tov/${path}`;
+
+async function download(path: string): Promise<string> {
+  if (!supabase) { // 개발 모드: 로컬에 둔 자료가 있으면 그걸 써요
+    const r = await fetch(`${import.meta.env.BASE_URL}tov/${path}`);
+    if (!r.ok) throw new Error(String(r.status));
+    return r.text();
+  }
+  const { data, error } = await supabase.storage.from('tov').download(path);
+  if (error || !data) throw new Error(error?.message ?? 'download');
+  return data.text();
+}
+
+async function load(path: string): Promise<unknown> {
+  const c = typeof caches !== 'undefined' ? await caches.open(CACHE).catch(() => null) : null;
+  const hit = await c?.match(key(path));
+  if (hit) return hit.json();
+  const text = await download(path);
+  c?.put(key(path), new Response(text, { headers: { 'Content-Type': 'application/json' } })).catch(() => undefined);
+  return JSON.parse(text);
+}
 
 function get<T>(path: string): Promise<T> {
   let p = memo.get(path) as Promise<T> | undefined;
   if (!p) {
-    p = fetch(base + path).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<T>; });
+    p = load(path) as Promise<T>;
     p.catch(() => memo.delete(path)); // 실패하면 다음에 다시 받아요
     memo.set(path, p);
   }

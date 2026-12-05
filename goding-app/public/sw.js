@@ -2,7 +2,7 @@
 // the page itself is fetched fresh when online and served from cache when offline.
 // API calls (Supabase) are never cached here; Bible text is cached by the app in localStorage.
 const CACHE = 'goding-v2';
-const TOV = 'tov-v1'; // 토브성경 자료 (public/tov/): 받은 것만 저장, 온라인이면 새로 받아 바꿔 둬요
+const TOV = 'tov-v1'; // 토브성경 자료: 앱(src/api/tov.ts)이 직접 저장해요. 지우지 않게만 둬요
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg'])).then(() => self.skipWaiting()));
@@ -22,14 +22,6 @@ self.addEventListener('fetch', (e) => {
       fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); return res; })
         .catch(() => caches.match('./index.html')),
     );
-    return;
-  }
-
-  if (url.pathname.includes('/tov/')) {
-    e.respondWith(caches.open(TOV).then((c) => c.match(req).then((hit) => {
-      const net = fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; });
-      return hit ? (net.catch(() => hit), hit) : net;
-    })));
     return;
   }
 

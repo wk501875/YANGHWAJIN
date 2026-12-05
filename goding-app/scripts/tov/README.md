@@ -16,5 +16,6 @@ export H=<깨사모 로그인 코드>   # 화면·파일·깃허브에 남기지
 python3 scrape.py raw            # 원본 받기 (이미 받은 건 건너뜀, 1시간 남짓)
 curl -b "hash=$H" -o dic.json 'https://bible.jbch.org/inc/api_bible.php?mode=download_dic'
 curl -b "hash=$H" -o kor.json 'https://bible.jbch.org/inc/api_bible.php?mode=download&lang=kor'   # 책 이름 정보용
-python3 build.py raw dic.json kor.json ../../public/tov
+python3 build.py raw dic.json kor.json out        # out/ 은 깃허브에 올리지 마세요 (공개 저장소)
+SK=<service_role 키> URL=https://<ref>.supabase.co python3 upload.py out   # 비공개 보관함 tov에 올리기
 ```

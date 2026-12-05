@@ -1,10 +1,13 @@
 # 토브성경 자료 (bible.jbch.org)
 
 선교회의 허락을 받아 토브성경 웹에서 옮겨 온 자료예요. 선교회가 API를 열 수 없는 사정이 있어서, 웹 화면이 쓰는 응답을 한 번 받아 깔끔한 JSON으로 정리했어요.
-고등부 앱과 생명선앱스처럼 **교회 안의 앱**에서 쓰는 용도예요.
 
-- 웹 주소: `https://ilsanhigh.pages.dev/tov/<파일>` (예: `/tov/books.json`)
-- 저장소: `goding-app/public/tov/`
+**토브성경에서는 로그인해야 보이는 자료라 공개하지 않아요.**
+- 깃허브 저장소(공개)와 사이트(ilsanhigh.pages.dev)에는 자료를 두지 않아요. 이 저장소에는 형식 설명과 만드는 스크립트만 있어요.
+- 고등부 앱은 Supabase 비공개 보관함 `tov`에 두고, 앱에 로그인한 사람만 받아요 (`supabase/migrations/0019_tov_bucket.sql`).
+- 다른 교회 앱(생명선앱스 등)에서 쓸 때도 그 앱의 로그인 뒤에서만 보이게 해 주세요. 파일은 관리자가 보관함에서 내려받아 그 앱의 비공개 저장소에 옮기면 돼요.
+
+공통 사항:
 - 모두 UTF-8 JSON이고, 공백 없이 저장돼 있어요.
 - 글은 HTML 태그를 뺀 텍스트예요. 줄바꿈은 `\n`이에요.
 - 성경 본문(개역한글) 자체는 넣지 않았어요. 깨사모 API `/in/load_bible.php`로 받으세요.
@@ -72,7 +75,7 @@
 
 ```js
 const pad = (n) => String(Math.floor(n / 100)).padStart(3, '0');
-const text = (await (await fetch(`/tov/dic/${pad(id)}.json`)).json())[id];
+const text = JSON.parse(await (await storage.download(`dic/${pad(id)}.json`)).text())[id];
 ```
 
-만드는 방법은 저장소의 `goding-app/scripts/tov/README.md`에 있어요.
+만드는 방법은 같은 폴더의 `README.md`에 있어요. 자료를 새로 올리면 앱이 새 파일을 받도록 `src/api/tov.ts`의 `CACHE` 이름(tov-v1)을 바꿔 주세요.

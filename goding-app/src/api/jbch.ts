@@ -72,6 +72,44 @@ export async function getReading(c: Chapter): Promise<Verse[]> {
   }
 }
 
+// ---------------------------------------------------------------- 말씀 영상 (선교회 "궁금해요")
+
+/** 선교회 홈페이지 "궁금해요"의 질문·답변 영상 중 이 장을 다룬 것. */
+export interface ChapterVideo { id: string; title: string; speaker: string; thumb: string; url: string; chapter: number }
+
+const unescape = (t: string) => t.replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+/** 읽기에 들어 있는 장들 (예: 역대하 5:1-6:11 → [5, 6]). */
+export function chaptersOf(c: Chapter): number[] {
+  const out: number[] = [];
+  for (const s of c.segments ?? [{ from: [c.chapter, 1], to: [c.chapter, 999] }]) for (let ch = s.from[0]; ch <= s.to[0]; ch++) if (!out.includes(ch)) out.push(ch);
+  return out;
+}
+
+type FaqPost = { psId: number | string; title: string; tags?: string; speaker?: string; openlevel?: number | string; video?: { type: string; live?: boolean; id: string; uri: string; thumb: string } | null };
+const VIDEO_TTL = 24 * 3600e3;
+
+/** 태그나 제목에 "마태복음18장", "시편109편"처럼 그 장이 붙은 영상만 (하루 동안 이 기기에 저장해 둬요). */
+export async function chapterVideos(c: Chapter): Promise<ChapterVideo[]> {
+  const name = c.bookName ?? '';
+  if (!name) return [];
+  if (!supabase) return mock.videosFor(c.book, chaptersOf(c));
+  const key = `videos:${c.book}:${chaptersOf(c).join(',')}`;
+  try { const saved = JSON.parse(localStorage.getItem(key) ?? 'null'); if (saved && Date.now() - saved.at < VIDEO_TTL) return saved.list; } catch { /* ignore */ }
+  const unit = c.book === 19 ? '편' : '장';
+  const lists = await Promise.all(chaptersOf(c).map(async (ch) => {
+    const r = await proxy<{ posts?: FaqPost[] }>('/in/jbch_faq_post_json.php', { keyword: `${name}${ch}${unit}`, only_video: 1, length: 20 });
+    const re = new RegExp(`${name}\\s*${ch}\\s*(장|편)`);
+    return (r.posts ?? [])
+      .filter((p) => p.video?.type === 'youtube' && String(p.openlevel ?? 0) === '0' && re.test(`${p.tags ?? ''} ${p.title}`))
+      .map((p): ChapterVideo => ({ id: String(p.psId), title: unescape(p.title), speaker: p.speaker ?? '', thumb: p.video!.thumb, url: p.video!.uri, chapter: ch }));
+  }));
+  const seen = new Set<string>();
+  const list = lists.flat().filter((v) => (seen.has(v.id) ? false : (seen.add(v.id), true)));
+  try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), list })); } catch { /* storage full */ }
+  return list;
+}
+
 /** Fetch and save today's readings in the background so they can be read offline later. */
 export function prefetchReadings(chapters: Chapter[]): void {
   if (!supabase || !navigator.onLine) return;

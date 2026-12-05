@@ -21,6 +21,16 @@ const BOOKS: Record<string, [number, string]> = {
   '1 John': [62, '요한일서'], '2 John': [63, '요한이서'], '3 John': [64, '요한삼서'], Jude: [65, '유다서'], Revelation: [66, '요한계시록'],
 };
 
+/** 책 번호(1~66) 순서의 한글 이름과 장 수. */
+export const BOOK_NAMES: string[] = Object.values(BOOKS).sort((a, b) => a[0] - b[0]).map(([, ko]) => ko);
+export const BOOK_CHAPTERS = [50, 40, 27, 36, 34, 24, 21, 4, 31, 24, 22, 25, 29, 36, 10, 13, 10, 42, 150, 31, 12, 8, 66, 52, 5, 48, 12, 14, 3, 9, 1, 4, 7, 3, 3, 3, 2, 14, 4, 28,
+  16, 24, 21, 28, 16, 16, 13, 6, 6, 4, 4, 5, 3, 6, 4, 3, 1, 13, 5, 5, 3, 5, 1, 1, 1, 22];
+/** 맥체인 읽기표 밖에서 아무 장이나 열 때 (성경 검색 결과 등). */
+export function chapterRef(book: number, chapter: number): Chapter {
+  const ko = BOOK_NAMES[book - 1] ?? '';
+  return { ref: `${ko} ${chapter}${book === 19 ? '편' : '장'}`, book, bookName: ko, chapter, segments: [{ from: [chapter, 1], to: [chapter, 999] }] };
+}
+
 /** One contiguous verse range: [chapter, verse] to [chapter, verse]; verse 999 means "to the end of the chapter". */
 export interface Segment { from: [number, number]; to: [number, number] }
 

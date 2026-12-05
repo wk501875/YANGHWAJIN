@@ -11,6 +11,7 @@ import { Onboarding } from './screens/Onboarding';
 import { Home } from './screens/Home';
 import { Bible } from './screens/Bible';
 import { Reader } from './screens/Reader';
+import { BibleSearch } from './screens/BibleSearch';
 import { Study } from './screens/Study';
 import { Board } from './screens/Board';
 import { More } from './screens/More';
@@ -35,7 +36,7 @@ const TABS = [
 function TabBar() {
   const loc = useLocation();
   const go = useTabNav();
-  if (loc.pathname.startsWith('/read/') || loc.pathname === '/gyoje/write') return null;
+  if (loc.pathname.startsWith('/read/') || /^\/bible\/\d+\/\d+$/.test(loc.pathname) || loc.pathname === '/gyoje/write') return null;
   // The tab of the screen you are on: sub-screens like /more/badges highlight 더보기.
   const current = TABS.find((t) => (t.to === '/' ? loc.pathname === '/' : loc.pathname === t.to || loc.pathname.startsWith(`${t.to}/`)))?.to
     ?? (loc.pathname === '/notifications' ? '/' : '');
@@ -263,6 +264,8 @@ export function App() {
         <Route path="/" element={<Home />} />
         <Route path="/bible" element={<Bible />} />
         <Route path="/read/:idx" element={<Reader />} />
+        <Route path="/bible/search" element={<BibleSearch />} />
+        <Route path="/bible/:book/:ch" element={<Reader />} />
         <Route path="/study" element={<Study />} />
         <Route path="/board" element={<Board />} />
         <Route path="/gyoje/write" element={<GyojeWrite />} />

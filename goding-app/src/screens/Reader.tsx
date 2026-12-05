@@ -4,7 +4,7 @@ import { useBackClose } from '../lib/nav';
 import type { Verse } from '../api/types';
 import * as jbch from '../api/jbch';
 import { useApp } from '../store/AppStore';
-import { dateKey, fromKey, readingFor } from '../lib/mccheyne';
+import { BOOK_CHAPTERS, chapterRef, dateKey, fromKey, readingFor } from '../lib/mccheyne';
 import { copyText, shareVerse } from '../lib/share';
 import { Icon } from '../components/Icon';
 
@@ -32,8 +32,13 @@ export function refOf(book: string, vs: Verse[]): string {
 }
 
 export function Reader() {
-  const { idx = '0' } = useParams();
+  const { idx = '0', book: bookP, ch: chP } = useParams();
   const i = Math.min(3, Math.max(0, Number(idx) || 0));
+  // /bible/:book/:ch — 맥체인 밖의 아무 장 (성경 검색 결과에서 열 때). ?v=절 코드로 그 절을 보여 줘요.
+  const free = bookP !== undefined;
+  const fb = Math.min(66, Math.max(1, Number(bookP) || 1));
+  const fmax = BOOK_CHAPTERS[fb - 1];
+  const fch = Math.min(fmax, Math.max(1, Number(chP) || 1));
   const nav = useNavigate();
   const loc = useLocation();
   const [params] = useSearchParams();
@@ -43,7 +48,8 @@ export function Reader() {
   const q = isToday ? '' : `?d=${day}`;
   const { s, markRead, unmarkRead, highlight, share, toast, setReaderSize } = useApp();
   const chapters = readingFor(fromKey(day));
-  const c = chapters[i];
+  const c = free ? chapterRef(fb, fch) : chapters[i];
+  const target = free ? params.get('v') : null;
   const [verses, setVerses] = useState<Verse[] | null>(null);
   const [err, setErr] = useState('');
   const [videos, setVideos] = useState<jbch.ChapterVideo[]>([]);
@@ -62,6 +68,11 @@ export function Reader() {
     jbch.chapterVideos(c).then(setVideos).catch(() => undefined); // 영상은 덤: 못 불러와도 조용히 넘어가요
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c.ref]);
+
+  // 검색에서 고른 절로 스크롤
+  useEffect(() => {
+    if (verses && target) document.getElementById(`v-${target}`)?.scrollIntoView({ block: 'center' });
+  }, [verses, target]);
 
   const sel = useMemo(() => (verses ?? []).filter((v) => picked.includes(v.code)), [verses, picked]);
   const ref = refOf(c.bookName ?? '', sel);
@@ -91,6 +102,7 @@ export function Reader() {
 
   /** Back to the reading list: pop if we came from it, otherwise replace so back doesn't revisit this chapter. */
   function leave() {
+    if (free) { if (loc.key === 'default') nav('/bible/search', { replace: true }); else nav(-1); return; }
     if ((loc.state as { fromBible?: boolean } | null)?.fromBible) nav(-1);
     else nav(`/bible${q}`, { replace: true });
   }
@@ -107,7 +119,7 @@ export function Reader() {
       <div className="topbar items-center">
         <button className="circle-btn" onClick={guard(leave)} aria-label="읽기 목록으로"><Icon name="back" /></button>
         <div className="center">
-          <div className="eyebrow">{isToday ? '오늘' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`} 맥체인 {i + 1} / 4</div>
+          <div className="eyebrow">{free ? '성경' : `${isToday ? '오늘' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`} 맥체인 ${i + 1} / 4`}</div>
           <div className="title fs18">{c.ref}</div>
         </div>
         <div className="row g2" role="group" aria-label="글자 크기">
@@ -134,7 +146,8 @@ export function Reader() {
                 type="button"
                 onClick={() => toggle(v)}
                 aria-pressed={on}
-                className="verse"
+                id={`v-${v.code}`}
+                className={v.code === target ? 'verse target' : 'verse'}
                 style={!on && h ? { background: HL[h] } : undefined}
               >
                 <span className="num verse-no">{v.paragraph}</span>
@@ -184,6 +197,13 @@ export function Reader() {
       )}
 
       <div className="actionbar">
+        {free ? (
+          <div className="in">
+            <button className="btn grey" disabled={fch <= 1} onClick={guard(() => nav(`/bible/${fb}/${fch - 1}`, { replace: true }))} aria-label="이전 장"><Icon name="back" /></button>
+            <button className="btn grey f1" onClick={guard(leave)}>검색 결과로</button>
+            <button className="btn grey" disabled={fch >= fmax} onClick={guard(() => nav(`/bible/${fb}/${fch + 1}`, { replace: true }))} aria-label="다음 장"><Icon name="next" /></button>
+          </div>
+        ) : (
         <div className="in">
           <button className="btn grey" onClick={guard(leave)} aria-label="목록"><Icon name="more" /></button>
           {done
@@ -191,6 +211,7 @@ export function Reader() {
             : <button className="btn f1" onClick={guard(finish)}><Icon name="check" /> 다 읽었어요</button>}
           <button className="btn grey" onClick={guard(() => nav(`/read/${(i + 1) % 4}${q}`, { replace: true, state: loc.state }))} aria-label="다음 장"><Icon name="next" /></button>
         </div>
+        )}
       </div>
     </main>
   );

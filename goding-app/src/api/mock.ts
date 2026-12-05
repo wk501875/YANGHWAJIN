@@ -139,3 +139,8 @@ export function videosFor(book: number, chapters: number[]): Array<{ id: string;
   if (book > 39) return [];
   return [{ id: 'demo', title: '이 장에서 하나님이 하시려는 일은 무엇일까? (예시 영상)', speaker: '예시 강사', thumb: '', url: 'https://www.jbch.org/ko/faq/', chapter: chapters[0] }];
 }
+
+/** 예시 데이터: 예시 본문(시편 145편)에서 단어 찾기. */
+export function searchBible(q: string) {
+  return PSALM_145.filter((v) => v.sentence.includes(q)).map((v) => ({ ...v, book: 19, bookName: '시편' }));
+}

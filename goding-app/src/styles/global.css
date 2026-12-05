@@ -273,6 +273,11 @@ h1, h2, h3, .title { text-wrap: balance; }
 .list-row.roomy { padding: 14px 0; }
 .icon-tile { width: 38px; height: 38px; border-radius: var(--radius-sm); background: var(--sunk); display: grid; place-items: center; flex: none; }
 .search-entry { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface); color: var(--muted); font-size: 15px; }
+.book-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.book-cell { border: 0; background: var(--sunk); color: var(--ink); border-radius: var(--radius-xs); padding: 12px 4px; font: inherit; font-size: 14px; font-weight: 500; min-height: 44px; }
+.ch-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.ch-cell { display: grid; place-items: center; height: 48px; border-radius: var(--radius-xs); background: var(--sunk); color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ch-cell.on { background: var(--accent-fill); color: var(--on-fill); }
 mark.hit { background: var(--hl-yellow); color: inherit; border-radius: 3px; padding: 0 1px; }
 .search-hit { align-items: flex-start; }
 .accent-ink { color: var(--accent); }

@@ -12,6 +12,7 @@ import { Home } from './screens/Home';
 import { Bible } from './screens/Bible';
 import { Reader } from './screens/Reader';
 import { BibleSearch } from './screens/BibleSearch';
+import { BibleBooks } from './screens/BibleBooks';
 import { Study } from './screens/Study';
 import { Board } from './screens/Board';
 import { More } from './screens/More';
@@ -265,6 +266,7 @@ export function App() {
         <Route path="/bible" element={<Bible />} />
         <Route path="/read/:idx" element={<Reader />} />
         <Route path="/bible/search" element={<BibleSearch />} />
+        <Route path="/bible/books" element={<BibleBooks />} />
         <Route path="/bible/:book/:ch" element={<Reader />} />
         <Route path="/study" element={<Study />} />
         <Route path="/board" element={<Board />} />

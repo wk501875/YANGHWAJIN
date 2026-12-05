@@ -56,7 +56,7 @@ export function BibleSearch() {
           )}
           <section className="card list">
             {list.slice(0, shown).map((h) => (
-              <Link key={h.code} to={`/bible/${h.book}/${h.chapter}?v=${h.code}`} className="list-row nodeco inherit search-hit">
+              <Link key={h.code} to={`/bible/${h.book}/${h.chapter}?v=${h.code}`} state={{ from: 'search' }} className="list-row nodeco inherit search-hit">
                 <span className="f1 min0">
                   <span className="tiny bold accent-ink block">{h.bookName} {h.chapter}:{h.paragraph}</span>
                   <span className="fs15"><Marked text={h.sentence} q={q} /></span>

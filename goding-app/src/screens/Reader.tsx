@@ -7,6 +7,7 @@ import { useApp } from '../store/AppStore';
 import { BOOK_CHAPTERS, chapterRef, dateKey, fromKey, readingFor } from '../lib/mccheyne';
 import { copyText, shareVerse } from '../lib/share';
 import { Icon } from '../components/Icon';
+import { saveLast } from './BibleBooks';
 
 const HL = { yellow: 'var(--hl-yellow)', mint: 'var(--hl-mint)', blue: 'var(--hl-blue)' } as const;
 const HL_NAME = { yellow: '노랑', mint: '초록', blue: '파랑' } as const;
@@ -69,6 +70,10 @@ export function Reader() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c.ref]);
 
+  // 성경 전체에서 연 장은 "이어 읽기"로 기억해요
+  const fromBooks = (loc.state as { from?: string } | null)?.from === 'books';
+  useEffect(() => { if (free && fromBooks) saveLast(fb, fch); }, [free, fromBooks, fb, fch]);
+
   // 검색에서 고른 절로 스크롤
   useEffect(() => {
     if (verses && target) document.getElementById(`v-${target}`)?.scrollIntoView({ block: 'center' });
@@ -102,7 +107,7 @@ export function Reader() {
 
   /** Back to the reading list: pop if we came from it, otherwise replace so back doesn't revisit this chapter. */
   function leave() {
-    if (free) { if (loc.key === 'default') nav('/bible/search', { replace: true }); else nav(-1); return; }
+    if (free) { if (loc.key === 'default') nav(fromBooks ? '/bible/books' : '/bible/search', { replace: true }); else nav(-1); return; }
     if ((loc.state as { fromBible?: boolean } | null)?.fromBible) nav(-1);
     else nav(`/bible${q}`, { replace: true });
   }
@@ -199,9 +204,9 @@ export function Reader() {
       <div className="actionbar">
         {free ? (
           <div className="in">
-            <button className="btn grey" disabled={fch <= 1} onClick={guard(() => nav(`/bible/${fb}/${fch - 1}`, { replace: true }))} aria-label="이전 장"><Icon name="back" /></button>
-            <button className="btn grey f1" onClick={guard(leave)}>검색 결과로</button>
-            <button className="btn grey" disabled={fch >= fmax} onClick={guard(() => nav(`/bible/${fb}/${fch + 1}`, { replace: true }))} aria-label="다음 장"><Icon name="next" /></button>
+            <button className="btn grey" disabled={fch <= 1} onClick={guard(() => nav(`/bible/${fb}/${fch - 1}`, { replace: true, state: loc.state }))} aria-label="이전 장"><Icon name="back" /></button>
+            <button className="btn grey f1" onClick={guard(leave)}>{fromBooks ? '장 목록으로' : '검색 결과로'}</button>
+            <button className="btn grey" disabled={fch >= fmax} onClick={guard(() => nav(`/bible/${fb}/${fch + 1}`, { replace: true, state: loc.state }))} aria-label="다음 장"><Icon name="next" /></button>
           </div>
         ) : (
         <div className="in">

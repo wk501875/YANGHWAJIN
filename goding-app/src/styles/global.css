@@ -391,3 +391,4 @@ mark.hit { background: var(--hl-yellow); color: inherit; border-radius: 3px; pad
 .dic-text { margin: 0; white-space: pre-line; line-height: 1.7; font-size: 15px; }
 .dic-sheet { max-height: 70vh; overflow-y: auto; }
 .chev { display: inline-flex; color: var(--muted); transform: rotate(90deg); transition: transform .16s var(--ease-out); } .chev.open { transform: rotate(-90deg); }
+.heading-ref { margin-left: 8px; font-size: 0.85em; font-weight: 500; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }

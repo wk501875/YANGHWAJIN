@@ -71,7 +71,12 @@ for b in range(1, 67):
         dp = f'{RAW}/desc/{b:02d}{c:03d}.html'
         if not os.path.exists(dp): continue
         d = open(dp).read().split('@@')[2]
-        heads = [{'v': int(code[-3:]), 'text': text(t)} for code, t in re.findall(r"<div class='bible_comment com_(\d{8})'>(.*?)</div>", d, re.S) if text(t)]
+        heads = []
+        for code, t in re.findall(r"<div class='bible_comment com_(\d{8})'>(.*?)</div>", d, re.S):
+            refs = [{'text': text(rt), 'code': rc} for rc, rt in re.findall(r'<a class="link_descript" tar="(\d{8})">(.*?)</a>', t, re.S)]
+            h = {'v': int(code[-3:]), 'text': text(re.sub(r'<a class="link_descript".*?</a>', '', t, flags=re.S))}
+            if refs: h['refs'] = refs  # 같은 내용이 나오는 다른 본문 (예: 눅 3:23-38)
+            if h['text']: heads.append(h)
         tags = {}
         for code, t in re.findall(r"<div class='tags[^']*' data-code='(\d{8})'>(.*?)</div>", d, re.S):
             ws = [w.strip() for w in html.unescape(t).split(',') if w.strip()]

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useBackClose } from '../lib/nav';
 import type { Verse } from '../api/types';
 import * as jbch from '../api/jbch';
@@ -59,6 +59,7 @@ export function Reader() {
   const [picked, setPicked] = useState<string[]>([]); // verse codes; tap to add or remove
   const [notes, setNotes] = useState<Record<number, tov.ChapterNotes>>({}); // 장 번호 → 토브성경 자료
   const [word, setWord] = useState<string | null>(null);
+  const [knows, setKnows] = useState<((w: string) => boolean) | null>(null); // 사전에 있는 단어만 보여 줘요
   const [moreSermons, setMoreSermons] = useState(false);
   const chaptersMulti = jbch.chaptersOf(c).length > 1;
   const doneList = s.readDone[day] ?? [];
@@ -75,6 +76,7 @@ export function Reader() {
     setNotes({}); setMoreSermons(false);
     if (c.book) {
       Promise.all(jbch.chaptersOf(c).map((ch) => tov.chapterNotes(c.book, ch).catch(() => null)))
+        .then((l) => { if (l.some((x) => x?.tags)) tov.dicKnows().then((f) => setKnows(() => f)).catch(() => undefined); return l; })
         .then((l) => setNotes(Object.fromEntries(l.filter((x): x is tov.ChapterNotes => !!x).map((x) => [x.c, x]))));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,7 +161,11 @@ export function Reader() {
           return (
             <div className="contents" key={v.code}>
               {newChapter && <div className="tiny muted bold verse-chapter">{v.chapter}{c.book === 19 ? '편' : '장'}</div>}
-              {notes[v.chapter]?.headings?.filter((x) => x.v === v.paragraph).map((x) => <h4 key={x.text} className="verse-heading">{x.text}</h4>)}
+              {notes[v.chapter]?.headings?.filter((x) => x.v === v.paragraph).map((x) => (
+                <h4 key={x.text} className="verse-heading">{x.text}
+                  {x.refs?.map((r) => <Link key={r.code} className="heading-ref" to={`/bible/${Number(r.code.slice(0, 2))}/${Number(r.code.slice(2, 5))}?v=${r.code}`} state={loc.state}>{r.text}</Link>)}
+                </h4>
+              ))}
               <button
                 type="button"
                 onClick={() => toggle(v)}
@@ -171,9 +177,9 @@ export function Reader() {
                 <span className="num verse-no">{v.paragraph}</span>
                 <span>{v.sentence}</span>
               </button>
-              {notes[v.chapter]?.tags?.[v.paragraph] && (
+              {knows && notes[v.chapter]?.tags?.[v.paragraph]?.some(knows) && (
                 <div className="verse-words">
-                  {notes[v.chapter].tags![v.paragraph].map((w) => <button key={w} type="button" className="word-chip" onClick={() => setWord(w)} aria-label={`성경사전 ${w}`}>{w}</button>)}
+                  {notes[v.chapter].tags![v.paragraph].filter(knows).map((w) => <button key={w} type="button" className="word-chip" onClick={() => setWord(w)} aria-label={`성경사전 ${w}`}>{w}</button>)}
                 </div>
               )}
             </div>

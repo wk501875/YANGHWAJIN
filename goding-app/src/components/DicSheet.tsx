@@ -27,12 +27,13 @@ export function DicEntry({ w }: { w: tov.DicWord }) {
 
 /** 구절 아래 단어를 누르면 뜨는 사전. 같은 단어의 뜻이 여러 개면 모두 보여 줘요. */
 export function DicSheet({ word, onClose }: { word: string | null; onClose: () => void }) {
-  const [list, setList] = useState<tov.DicWord[] | null>(null);
+  const [res, setRes] = useState<{ exact: boolean; list: tov.DicWord[] } | null>(null);
+  const list = res?.list ?? null;
   useEffect(() => {
     if (!word) return;
     let live = true;
-    setList(null);
-    tov.dicByWord(word).then((l) => live && setList(l)).catch(() => live && setList([]));
+    setRes(null);
+    tov.dicByWord(word).then((r) => live && setRes(r)).catch(() => live && setRes({ exact: true, list: [] }));
     return () => { live = false; };
   }, [word]);
   return (
@@ -40,7 +41,8 @@ export function DicSheet({ word, onClose }: { word: string | null; onClose: () =
       <div className="stack g16 dic-sheet">
         <span className="tiny muted bold">성경사전</span>
         {!list && <span className="small muted">불러오는 중…</span>}
-        {list?.length === 0 && <span className="small muted">"{word}" 설명을 찾지 못했어요.</span>}
+        {list?.length === 0 && <span className="small muted">"{word}"은(는) 성경사전에 아직 없어요.</span>}
+        {res && !res.exact && list!.length > 0 && <span className="small muted">"{word}"과(와) 비슷한 단어예요.</span>}
         {list?.map((w, k) => <div key={w.id} className={k ? 'divided-top' : ''}><DicEntry w={w} /></div>)}
         <button className="btn grey" onClick={onClose}>닫기</button>
       </div>

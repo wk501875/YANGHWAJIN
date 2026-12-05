@@ -4,7 +4,7 @@
 import { supabase } from './supabase';
 
 export type Sermon = { id: number | null; ref: string; title?: string; kind?: string; date?: string; speaker?: string; youtube?: string; video?: string; audio?: string };
-export type ChapterNotes = { c: number; title?: string; headings?: Array<{ v: number; text: string }>; tags?: Record<string, string[]>; sermons?: Sermon[] };
+export type ChapterNotes = { c: number; title?: string; headings?: Array<{ v: number; text: string; refs?: Array<{ text: string; code: string }> }>; tags?: Record<string, string[]>; sermons?: Sermon[] };
 export type BookInfo = { book: number; name: string; short: string; testament: string; section: string; chapters: number; guide?: Array<{ title: string; text: string }>; lectures?: Sermon[] };
 export type DicWord = { id: number; word: string; eng?: string; eng2?: string; hanja?: string };
 
@@ -56,9 +56,25 @@ export async function bookInfo(book: number): Promise<BookInfo | null> {
 
 export const dicIndex = () => get<DicWord[]>('dic/index.json');
 
-/** 단어로 사전 찾기: 똑같은 단어(뜻이 여러 개일 수 있어요). */
-export async function dicByWord(word: string): Promise<DicWord[]> {
-  return (await dicIndex()).filter((w) => w.word === word);
+/** 단어로 사전 찾기: 똑같은 단어(뜻이 여러 개일 수 있어요). 없으면 영어 이름이 같거나 그 단어로 시작하는 단어(예: 우상 → 우상숭배). */
+export async function dicByWord(word: string): Promise<{ exact: boolean; list: DicWord[] }> {
+  const all = await dicIndex();
+  const same = all.filter((w) => w.word === word);
+  if (same.length) return { exact: true, list: same };
+  const low = word.toLowerCase();
+  const eng = all.filter((w) => w.eng?.toLowerCase() === low);
+  if (eng.length) return { exact: true, list: eng };
+  return { exact: false, list: all.filter((w) => w.word.startsWith(word)).slice(0, 3) };
+}
+
+/** 사전에서 뭔가 찾아지는 단어인지 (구절 아래에 보여 줄 단어 고르기). */
+export async function dicKnows(): Promise<(word: string) => boolean> {
+  const all = await dicIndex();
+  const words = new Set(all.map((w) => w.word));
+  const eng = new Set(all.map((w) => w.eng?.toLowerCase()).filter(Boolean));
+  const sorted = [...words].sort();
+  const prefix = (w: string) => { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < w) lo = m + 1; else hi = m; } return sorted[lo]?.startsWith(w) ?? false; };
+  return (w) => words.has(w) || eng.has(w.toLowerCase()) || prefix(w);
 }
 
 export async function dicSearch(q: string): Promise<DicWord[]> {

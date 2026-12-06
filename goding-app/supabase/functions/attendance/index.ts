@@ -7,6 +7,7 @@
 //  { action: 'absence', dry? }                         → 토요교제나 주일 2번 연속 불참 학생 수를 담임 선생님께 알림.
 //                                                       일요일 저녁 cron이 x-push-secret로 부름. dry면 반별 숫자만 돌려줌.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+import { createLocalJWKSet, createRemoteJWKSet, jwtVerify } from 'npm:jose@5.9.6';
 import { cors, json } from '../_shared/jbch.ts';
 import { callSheet, markGyoje, sheetConfigured } from '../_shared/sheet.ts';
 
@@ -63,7 +64,8 @@ async function checkOne(body: { date?: unknown; kind?: unknown; name?: unknown; 
   if (date > kstToday()) return json({ status: 'error', result: '아직 오지 않은 날은 체크할 수 없어요.' }, 400);
   if (!sheetConfigured()) return json({ status: 'error', result: '출석부 연동 전이에요.' }, 400);
   const present = body.present !== false;
-  let r: { marked: number; unmatched: string[] };
+  let r: { marked: number; unmatched: string[]; ms?: number; fast?: boolean };
+  const t0 = Date.now();
   const clsRow = Promise.resolve(admin.from('classes').select('id').eq('name', cls).maybeSingle()); // 출석부에 쓰는 동안 같이 찾아 둬요 (Promise.resolve로 바로 시작)
   try {
     r = await callSheet({ action: present ? 'mark' : 'unmark', date, kind, names: [name], classes: cls ? { [name]: cls } : {} });
@@ -79,7 +81,7 @@ async function checkOne(body: { date?: unknown; kind?: unknown; name?: unknown; 
     const q = present ? admin.from('attendance_marks').upsert(row, { ignoreDuplicates: true }) : admin.from('attendance_marks').delete().match(row);
     const { error } = await q; if (error) console.error('attendance_marks', error.message);
   }
-  return json({ status: 'ok', present });
+  return json({ status: 'ok', present, timing: { auth: authMs, total: Date.now() - t0, script: r.ms ?? null, fast: !!r.fast } }); // 속도 확인용 (화면에는 안 씀)
 }
 
 /** 출석부 → attendance_marks. 출석부에서 읽은 달만 통째로 바꾼다 (탭이 없거나 읽기에 실패한 달은 그대로 둔다). */
@@ -109,6 +111,24 @@ async function syncMarks(): Promise<{ configured: boolean; months?: Record<strin
   return { configured: true, months: done, skipped };
 }
 
+let authMs = 0; // 속도 확인용
+
+// 로그인 토큰은 공개키로 여기서 바로 확인해요 (매번 로그인 서버에 묻던 0.7초를 아껴요). 키는 한 번 받아 두고 재사용해요.
+const AUTH = `${Deno.env.get('SUPABASE_URL')}/auth/v1`;
+// 공개키(비밀 아님)를 넣어 두고, 키가 바뀌어 kid가 다르면 그때만 받아 와요 (서버가 새로 켜질 때마다 받으면 느려서).
+const LOCAL = createLocalJWKSet({ keys: [{"alg": "ES256", "crv": "P-256", "key_ops": ["verify"], "kid": "ada3eb40-ed74-4db0-b005-7376d7c4588b", "kty": "EC", "use": "sig", "x": "MY8wP3GG1XXsNoGj102F_pujuPZd6B7hrDiPXVg7naA", "y": "7wf4lAfJB6v9kWvG74biCH-lZW7Hn4tm0SdLxykbncA"}] });
+const REMOTE = createRemoteJWKSet(new URL(`${AUTH}/.well-known/jwks.json`));
+async function userIdOf(jwt: string): Promise<string | null> {
+  try {
+    const opts = { issuer: AUTH, audience: 'authenticated' };
+    const { payload } = await jwtVerify(jwt, LOCAL, opts).catch((e) => (e?.code === 'ERR_JWKS_NO_MATCHING_KEY' ? jwtVerify(jwt, REMOTE, opts) : Promise.reject(e)));
+    return typeof payload.sub === 'string' ? payload.sub : null;
+  } catch (e) {
+    if ((e as { code?: string }).code?.startsWith('ERR_JWT') || (e as { code?: string }).code === 'ERR_JWS_SIGNATURE_VERIFICATION_FAILED') return null; // 만료·위조
+    const { data } = await admin.auth.getUser(jwt); // 키를 못 받는 등 다른 문제면 예전처럼 로그인 서버에 물어요
+    return data.user?.id ?? null;
+  }
+}
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
@@ -117,9 +137,11 @@ Deno.serve(async (req) => {
     if (system && body.action === 'sync') return json({ status: 'ok', ...(await syncMarks()) });
     if (system && body.action === 'absence') return json({ status: 'ok', ...(await absenceAlert(body.dry === true)) });
     const jwt = req.headers.get('Authorization')?.replace('Bearer ', '') ?? '';
-    const { data: who } = await admin.auth.getUser(jwt);
-    if (!who.user) return json({ status: 'error', result: '다시 로그인해 주세요.' }, 401);
-    const { data: me } = await admin.from('profiles').select('role, approved').eq('id', who.user.id).single();
+    const tA = Date.now();
+    const uid = await userIdOf(jwt);
+    if (!uid) return json({ status: 'error', result: '다시 로그인해 주세요.' }, 401);
+    const { data: me } = await admin.from('profiles').select('role, approved').eq('id', uid).maybeSingle();
+    authMs = Date.now() - tA;
     if (!me?.approved || !['teacher', 'admin'].includes(me.role)) return json({ status: 'error', result: '선생님만 볼 수 있어요.' }, 403);
     if (body.action === 'sync') return json({ status: 'ok', ...(await syncMarks()) });
 

@@ -525,15 +525,22 @@ function mockMonths(): SheetMonths {
   return (mockAttend = { [today.toISOString().slice(0, 7)]: list });
 }
 
+const SHEET_KEY = 'att-sheet'; // 마지막으로 읽은 출석부 (이 앱을 켜 둔 동안만, 다시 열 때 바로 보여 주려고)
+export function lastAttendanceSheet(): AttendanceSheet | null {
+  try { return JSON.parse(sessionStorage.getItem(SHEET_KEY) ?? 'null'); } catch { return null; }
+}
 export async function attendanceSheet(): Promise<AttendanceSheet> {
-  if (!supabase) return { configured: true, ...mergeAttendance(mockMonths()) };
+  if (!supabase) { await new Promise((r) => setTimeout(r, 600)); return { configured: true, ...mergeAttendance(mockMonths()) }; }
   const r = await sheetAttendance();
-  return { configured: r.configured, why: r.why, ...mergeAttendance(r.months ?? {}) };
+  const out = { configured: r.configured, why: r.why, ...mergeAttendance(r.months ?? {}) };
+  if (!r.why) try { sessionStorage.setItem(SHEET_KEY, JSON.stringify(out)); } catch { /* 저장 안 됨 */ }
+  return out;
 }
 
 /** 한 학생의 그 날짜 칸을 참석으로 표시하거나 지운다 (구글 출석부에 바로 반영). */
 export async function checkAttendance(a: { date: string; kind: 'sat' | 'sun'; name: string; cls: string; present: boolean }): Promise<void> {
   if (!supabase) {
+    await new Promise((r) => setTimeout(r, 1500)); // 실제 출석부처럼 조금 걸리게
     for (const x of Object.values(mockMonths()).flat()) if (x.name === a.name && x.cls === a.cls) x[a.kind][a.date] = a.present;
     return;
   }

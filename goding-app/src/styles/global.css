@@ -398,3 +398,20 @@ mark.hit { background: var(--hl-yellow); color: inherit; border-radius: 3px; pad
 .dic-inline .fs18 { font-size: 16px; }
 .dic-inline .dic-text { font-size: 14px; line-height: 1.65; color: var(--ink-2); }
 .dic-inline-close { align-self: flex-end; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 4px; min-height: 32px; cursor: pointer; }
+
+/* 출석 체크: 누르면 바로 체크되고, 출석부에 쓰는 동안 게이지가 차올라요 (구글 출석부는 3~4초 걸려요) */
+.att-row { position: relative; }
+.att-gauge { position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px; background: var(--sunk); overflow: hidden; }
+.att-gauge > span { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--accent); }
+.att-saving .att-gauge > span { animation: att-fill 4s cubic-bezier(.2, .7, .3, 1) forwards; }
+.att-on .att-gauge > span, .att-off .att-gauge > span { width: 100%; background: var(--good); transition: width .25s ease-out; }
+.att-off .att-gauge > span { background: var(--muted); }
+.att-on .att-gauge, .att-off .att-gauge { animation: fade-out .6s ease-in 1.1s forwards; }
+@keyframes att-fill { from { width: 4%; } to { width: 92%; } }
+@keyframes fade-out { to { opacity: 0; } }
+.load-bar { height: 4px; border-radius: 4px; background: var(--sunk); overflow: hidden; position: relative; }
+.load-bar.thin { height: 3px; margin: -4px 4px 0; }
+.load-bar > span { position: absolute; top: 0; bottom: 0; width: 35%; border-radius: 4px; background: var(--accent); animation: load-slide 1.2s ease-in-out infinite; }
+@keyframes load-slide { from { left: -35%; } to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .att-saving .att-gauge > span { animation: none; width: 60%; } .load-bar > span { animation: none; left: 0; width: 100%; opacity: .5; } }
+.good-ink { color: var(--good-ink); }

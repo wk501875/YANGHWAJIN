@@ -64,6 +64,7 @@ async function checkOne(body: { date?: unknown; kind?: unknown; name?: unknown; 
   if (!sheetConfigured()) return json({ status: 'error', result: '출석부 연동 전이에요.' }, 400);
   const present = body.present !== false;
   let r: { marked: number; unmatched: string[] };
+  const clsRow = Promise.resolve(admin.from('classes').select('id').eq('name', cls).maybeSingle()); // 출석부에 쓰는 동안 같이 찾아 둬요 (Promise.resolve로 바로 시작)
   try {
     r = await callSheet({ action: present ? 'mark' : 'unmark', date, kind, names: [name], classes: cls ? { [name]: cls } : {} });
   } catch (e) {
@@ -72,7 +73,7 @@ async function checkOne(body: { date?: unknown; kind?: unknown; name?: unknown; 
     return json({ status: 'error', result: why }, 400);
   }
   if (!r.marked) return json({ status: 'error', result: `출석부에서 ${name} 학생을 찾지 못했어요.` }, 400);
-  const { data: c } = await admin.from('classes').select('id').eq('name', cls).maybeSingle();
+  const { data: c } = await clsRow;
   if (c) {
     const row = { day: date, kind, name, class_id: c.id };
     const q = present ? admin.from('attendance_marks').upsert(row, { ignoreDuplicates: true }) : admin.from('attendance_marks').delete().match(row);

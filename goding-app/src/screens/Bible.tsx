@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useApp, useDerived } from '../store/AppStore';
 import { dateKey, fromKey, readingFor } from '../lib/mccheyne';
 import { Icon } from '../components/Icon';
+import { BibleTabs } from '../components/BibleTabs';
 import { shareRange } from '../lib/share';
 import { WEEKDAYS } from '../components/ui';
 import { useRemote } from '../lib/useRemote';
@@ -34,12 +35,8 @@ export function Bible() {
 
   return (
     <main className="page">
-      <div className="topbar"><span className="title">성경읽기</span><span className="small muted">맥체인 1년 읽기표</span></div>
-      <div className="row g8">
-        <Link to="/bible/search" className="search-entry nodeco f1"><Icon name="search" size={18} /> 성경 검색</Link>
-        <Link to="/bible/dic" className="search-entry nodeco ink"><Icon name="tag" size={18} /> 사전</Link>
-        <Link to="/bible/books" className="search-entry nodeco ink"><Icon name="book" size={18} /> 성경 전체</Link>
-      </div>
+      <BibleTabs on="/bible" />
+      <Link to="/bible/search" className="search-entry nodeco"><Icon name="search" size={18} /> 성경에서 단어 찾기</Link>
 
       <section className="card stack g4 day-card">
         <div className="row between px4 pb4">

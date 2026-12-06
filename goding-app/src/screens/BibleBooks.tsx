@@ -4,6 +4,7 @@ import * as tov from '../api/tov';
 import { BOOK_CHAPTERS, BOOK_NAMES } from '../lib/mccheyne';
 import { Icon } from '../components/Icon';
 import { PageHead } from '../components/ui';
+import { BibleTabs } from '../components/BibleTabs';
 
 const LAST = 'bible-last';
 /** 성경 전체에서 마지막으로 연 장 (이 기기에만). */
@@ -76,7 +77,7 @@ export function BibleBooks() {
 
   return (
     <main className="page">
-      <PageHead back title="성경 전체" eyebrow="자유롭게 읽기" />
+      <BibleTabs on="/bible/books" />
       {last && (
         <Link to={`/bible/${last.book}/${last.ch}`} state={FROM} className="card row nodeco inherit">
           <span className="icon-tile"><Icon name="book" size={20} /></span>

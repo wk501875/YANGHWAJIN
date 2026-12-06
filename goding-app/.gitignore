@@ -6,3 +6,5 @@ dist
 *.tsbuildinfo
 supabase/private/
 public/tov/
+shots/
+undefined/

@@ -95,6 +95,13 @@ for b in range(1, 67):
     books.append(bk)
 json.dump(books, open(f'{OUT}/books.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 
+def short(t):
+    # 구절 아래에 보여 줄 한 줄 요약: 첫 문장 (번호 '1. '는 빼고, 70자까지)
+    t = re.sub(r'^\d+\.\s*', '', t.split('\n')[0].strip())
+    m = re.match(r'(.+?(?:[다요음함임]|[다요음함임]\([^)]*\))\.)(\s|$)', t)
+    s = m.group(1) if m else t
+    return s if len(s) <= 70 else s[:68].rstrip() + '…'
+
 # 사전: 목록(index.json) + 본문은 id 100개씩 묶음(dic/NN.json)
 ents = json.load(open(DIC))['entries']
 index, buckets = [], {}
@@ -105,7 +112,9 @@ for e in ents:
         v = (e.get(src) or '').strip()
         if v: row[k] = v
     index.append(row)
-    buckets.setdefault(i // 100, {})[str(i)] = text(e['descript'])
+    t = text(e['descript'])
+    buckets.setdefault(i // 100, {})[str(i)] = t
+    row['s'] = short(t)
 index.sort(key=lambda r: (r['word'], r['id']))
 json.dump(index, open(f'{OUT}/dic/index.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 for k, v in buckets.items():

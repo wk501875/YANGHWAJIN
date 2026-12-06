@@ -385,10 +385,16 @@ mark.hit { background: var(--hl-yellow); color: inherit; border-radius: 3px; pad
 /* 토브성경: 소제목, 구절 단어, 사전 */
 .verse-heading { margin: 14px 4px 4px; font-size: 0.82em; font-weight: 700; color: var(--accent); letter-spacing: -0.01em; }
 .verse-heading:first-child { margin-top: 0; }
-.verse-words { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px 34px; }
-.word-chip { font: inherit; font-size: 13px; font-weight: 600; padding: 4px 10px; min-height: 28px; border-radius: 999px; border: 0; background: var(--sunk); color: var(--ink-2); cursor: pointer; }
-.word-chip:active { transform: scale(0.96); }
+.verse-words { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px 32px; }
 .dic-text { margin: 0; white-space: pre-line; line-height: 1.7; font-size: 15px; }
 .dic-sheet { max-height: 70vh; overflow-y: auto; }
 .chev { display: inline-flex; color: var(--muted); transform: rotate(90deg); transition: transform .16s var(--ease-out); } .chev.open { transform: rotate(-90deg); }
 .heading-ref { margin-left: 8px; font-size: 0.85em; font-weight: 500; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+/* 구절 아래 단어 버튼 (토브성경처럼 작게), 누르면 바로 아래에 설명 */
+.word-chip { font: inherit; font-size: 13px; font-weight: 600; line-height: 1; padding: 6px 11px; min-height: 30px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); background: var(--accent-soft); color: var(--accent); cursor: pointer; letter-spacing: -0.01em; }
+.word-chip[aria-expanded='true'] { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
+.word-chip:active { transform: scale(0.96); }
+.dic-inline { margin: 0 0 12px 32px; padding: 14px 14px 8px; border-radius: 12px; background: var(--sunk); display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
+.dic-inline .fs18 { font-size: 16px; }
+.dic-inline .dic-text { font-size: 14px; line-height: 1.65; color: var(--ink-2); }
+.dic-inline-close { align-self: flex-end; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; padding: 6px 4px; min-height: 32px; cursor: pointer; }

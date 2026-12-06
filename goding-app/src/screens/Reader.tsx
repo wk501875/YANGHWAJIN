@@ -4,7 +4,7 @@ import { useBackClose } from '../lib/nav';
 import type { Verse } from '../api/types';
 import * as jbch from '../api/jbch';
 import * as tov from '../api/tov';
-import { DicSheet } from '../components/DicSheet';
+import { DicInline } from '../components/Dic';
 import { useApp } from '../store/AppStore';
 import { BOOK_CHAPTERS, chapterRef, dateKey, fromKey, readingFor } from '../lib/mccheyne';
 import { copyText, shareVerse } from '../lib/share';
@@ -58,8 +58,8 @@ export function Reader() {
   const [videos, setVideos] = useState<jbch.ChapterVideo[]>([]);
   const [picked, setPicked] = useState<string[]>([]); // verse codes; tap to add or remove
   const [notes, setNotes] = useState<Record<number, tov.ChapterNotes>>({}); // 장 번호 → 토브성경 자료
-  const [word, setWord] = useState<string | null>(null);
-  const [knows, setKnows] = useState<((w: string) => boolean) | null>(null); // 사전에 있는 단어만 보여 줘요
+  const [word, setWord] = useState<string | null>(null); // 펼친 단어: `${절 코드}|${단어}`
+  const [lookup, setLookup] = useState<((w: string) => tov.DicHit | null) | null>(null); // 사전에 있는 단어만 보여 줘요
   const [moreSermons, setMoreSermons] = useState(false);
   const chaptersMulti = jbch.chaptersOf(c).length > 1;
   const doneList = s.readDone[day] ?? [];
@@ -76,7 +76,7 @@ export function Reader() {
     setNotes({}); setMoreSermons(false);
     if (c.book) {
       Promise.all(jbch.chaptersOf(c).map((ch) => tov.chapterNotes(c.book, ch).catch(() => null)))
-        .then((l) => { if (l.some((x) => x?.tags)) tov.dicKnows().then((f) => setKnows(() => f)).catch(() => undefined); return l; })
+        .then((l) => { if (l.some((x) => x?.tags)) tov.dicLookup().then((f) => setLookup(() => f)).catch(() => undefined); return l; })
         .then((l) => setNotes(Object.fromEntries(l.filter((x): x is tov.ChapterNotes => !!x).map((x) => [x.c, x]))));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -177,11 +177,22 @@ export function Reader() {
                 <span className="num verse-no">{v.paragraph}</span>
                 <span>{v.sentence}</span>
               </button>
-              {knows && notes[v.chapter]?.tags?.[v.paragraph]?.some(knows) && (
-                <div className="verse-words">
-                  {notes[v.chapter].tags![v.paragraph].filter(knows).map((w) => <button key={w} type="button" className="word-chip" onClick={() => setWord(w)} aria-label={`성경사전 ${w}`}>{w}</button>)}
-                </div>
-              )}
+              {lookup && (() => {
+                const hits = (notes[v.chapter]?.tags?.[v.paragraph] ?? []).filter((w) => lookup(w));
+                if (!hits.length) return null;
+                const open = word?.startsWith(`${v.code}|`) ? word.slice(v.code.length + 1) : null;
+                return (
+                  <>
+                    <div className="verse-words">
+                      {hits.map((w) => (
+                        <button key={w} type="button" className="word-chip" aria-expanded={open === w} aria-label={`성경사전 ${w}`}
+                          onClick={() => setWord(open === w ? null : `${v.code}|${w}`)}>{w}</button>
+                      ))}
+                    </div>
+                    {open && <DicInline word={open} onClose={() => setWord(null)} />}
+                  </>
+                );
+              })()}
             </div>
           );
         })}
@@ -223,8 +234,6 @@ export function Reader() {
           {sermons.length > 4 && <button className="btn soft sm" onClick={() => setMoreSermons(!moreSermons)}>{moreSermons ? '접기' : `${sermons.length - 4}편 더 보기`}</button>}
         </section>
       )}
-
-      <DicSheet word={word} onClose={() => setWord(null)} />
 
       {sel.length > 0 && (
         <section className="card stack float-card">

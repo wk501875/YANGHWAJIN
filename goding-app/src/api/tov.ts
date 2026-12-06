@@ -6,10 +6,10 @@ import { supabase } from './supabase';
 export type Sermon = { id: number | null; ref: string; title?: string; kind?: string; date?: string; speaker?: string; youtube?: string; video?: string; audio?: string };
 export type ChapterNotes = { c: number; title?: string; headings?: Array<{ v: number; text: string; refs?: Array<{ text: string; code: string }> }>; tags?: Record<string, string[]>; sermons?: Sermon[] };
 export type BookInfo = { book: number; name: string; short: string; testament: string; section: string; chapters: number; guide?: Array<{ title: string; text: string }>; lectures?: Sermon[] };
-export type DicWord = { id: number; word: string; eng?: string; eng2?: string; hanja?: string };
+export type DicWord = { id: number; word: string; eng?: string; eng2?: string; hanja?: string; s?: string }; // s: 한 줄 요약
 
 const memo = new Map<string, Promise<unknown>>();
-const CACHE = 'tov-v1'; // 한 번 받은 파일은 기기에 저장해서 다시 받지 않고, 인터넷이 없어도 보여 줘요
+const CACHE = 'tov-v2'; // 자료를 새로 올리면 이름을 바꿔요 (public/sw.js의 TOV도 같이) // 한 번 받은 파일은 기기에 저장해서 다시 받지 않고, 인터넷이 없어도 보여 줘요
 const key = (path: string) => `${location.origin}/__tov/${path}`;
 
 async function download(path: string): Promise<string> {
@@ -67,14 +67,24 @@ export async function dicByWord(word: string): Promise<{ exact: boolean; list: D
   return { exact: false, list: all.filter((w) => w.word.startsWith(word)).slice(0, 3) };
 }
 
-/** 사전에서 뭔가 찾아지는 단어인지 (구절 아래에 보여 줄 단어 고르기). */
-export async function dicKnows(): Promise<(word: string) => boolean> {
+export type DicHit = { w: DicWord; count: number; exact: boolean };
+
+/** 구절 아래 단어 → 사전 항목 (dicByWord와 같은 규칙). 사전에 없는 단어는 null이라 보여 주지 않아요. */
+export async function dicLookup(): Promise<(word: string) => DicHit | null> {
   const all = await dicIndex();
-  const words = new Set(all.map((w) => w.word));
-  const eng = new Set(all.map((w) => w.eng?.toLowerCase()).filter(Boolean));
-  const sorted = [...words].sort();
-  const prefix = (w: string) => { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < w) lo = m + 1; else hi = m; } return sorted[lo]?.startsWith(w) ?? false; };
-  return (w) => words.has(w) || eng.has(w.toLowerCase()) || prefix(w);
+  const byWord = new Map<string, DicWord[]>(), byEng = new Map<string, DicWord[]>();
+  for (const w of all) {
+    byWord.set(w.word, [...(byWord.get(w.word) ?? []), w]);
+    if (w.eng) byEng.set(w.eng.toLowerCase(), [...(byEng.get(w.eng.toLowerCase()) ?? []), w]);
+  }
+  const sorted = [...all].sort((x, y) => (x.word < y.word ? -1 : x.word > y.word ? 1 : 0));
+  const prefix = (q: string) => { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m].word < q) lo = m + 1; else hi = m; } return sorted[lo]?.word.startsWith(q) ? sorted[lo] : null; };
+  return (q) => {
+    const l = byWord.get(q) ?? byEng.get(q.toLowerCase());
+    if (l) return { w: l[0], count: l.length, exact: true };
+    const p = prefix(q);
+    return p ? { w: p, count: 1, exact: false } : null;
+  };
 }
 
 export async function dicSearch(q: string): Promise<DicWord[]> {

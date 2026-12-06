@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import * as tov from '../api/tov';
-import { Sheet } from './ui';
 
 /** 사전 한 항목: 단어 · 영어 · 한자, 그리고 설명. */
 export function DicEntry({ w }: { w: tov.DicWord }) {
@@ -25,27 +24,22 @@ export function DicEntry({ w }: { w: tov.DicWord }) {
   );
 }
 
-/** 구절 아래 단어를 누르면 뜨는 사전. 같은 단어의 뜻이 여러 개면 모두 보여 줘요. */
-export function DicSheet({ word, onClose }: { word: string | null; onClose: () => void }) {
+/** 구절 아래 단어를 누르면 그 자리에 펼쳐지는 사전 설명 (토브성경처럼). */
+export function DicInline({ word, onClose }: { word: string; onClose: () => void }) {
   const [res, setRes] = useState<{ exact: boolean; list: tov.DicWord[] } | null>(null);
-  const list = res?.list ?? null;
   useEffect(() => {
-    if (!word) return;
     let live = true;
     setRes(null);
     tov.dicByWord(word).then((r) => live && setRes(r)).catch(() => live && setRes({ exact: true, list: [] }));
     return () => { live = false; };
   }, [word]);
   return (
-    <Sheet open={!!word} onClose={onClose} label={`성경사전 ${word ?? ''}`}>
-      <div className="stack g16 dic-sheet">
-        <span className="tiny muted bold">성경사전</span>
-        {!list && <span className="small muted">불러오는 중…</span>}
-        {list?.length === 0 && <span className="small muted">"{word}"은(는) 성경사전에 아직 없어요.</span>}
-        {res && !res.exact && list!.length > 0 && <span className="small muted">"{word}"과(와) 비슷한 단어예요.</span>}
-        {list?.map((w, k) => <div key={w.id} className={k ? 'divided-top' : ''}><DicEntry w={w} /></div>)}
-        <button className="btn grey" onClick={onClose}>닫기</button>
-      </div>
-    </Sheet>
+    <div className="dic-inline" role="region" aria-label={`성경사전 ${word}`}>
+      {!res && <span className="small muted">불러오는 중…</span>}
+      {res?.list.length === 0 && <span className="small muted">"{word}"은(는) 성경사전에 아직 없어요.</span>}
+      {res && !res.exact && res.list.length > 0 && <span className="tiny muted">"{word}"과(와) 비슷한 단어예요.</span>}
+      {res?.list.map((w, k) => <div key={w.id} className={k ? 'divided-top' : ''}><DicEntry w={w} /></div>)}
+      <button type="button" className="dic-inline-close" onClick={onClose}>접기</button>
+    </div>
   );
 }

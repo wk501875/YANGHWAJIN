@@ -14,11 +14,12 @@ const nextSat = () => { const d = new Date(Date.now() + 9 * 3600e3); d.setUTCDat
 /** 선생님 출석 체크: 날짜와 분반을 고르고 학생 이름을 누르면 구글 출석부의 그 칸에 바로 표시돼요. */
 export function Attendance() {
   const { s, toast } = useApp();
-  const sheet = useRemote(data.attendanceSheet, { configured: true, days: [], students: [] } as data.AttendanceSheet);
+  const cached = data.lastAttendanceSheet();
+  const sheet = useRemote(data.attendanceSheet, cached ?? ({ configured: true, days: [], students: [] } as data.AttendanceSheet));
   const [pickedDay, setDay] = useState('');
   const [pickedCls, setCls] = useState('');
   const [over, setOver] = useState<Record<string, boolean>>({}); // 누른 뒤 바뀐 값 (출석부에 쓰는 중이거나 쓴 값)
-  const [busy, setBusy] = useState<Record<string, boolean>>({});
+  const [stage, setStage] = useState<Record<string, 'saving' | 'on' | 'off'>>({}); // 출석부에 쓰는 중 → 다 썼어요 (잠깐 보여 주고 사라져요)
 
   const { days, students } = sheet.data;
   const day = days.find((d) => dayKey(d) === pickedDay) ?? days[0];
@@ -34,10 +35,15 @@ export function Attendance() {
     if (!day) return;
     const k = key(x), next = !isOn(x);
     setOver((o) => ({ ...o, [k]: next }));
-    setBusy((b) => ({ ...b, [k]: true }));
+    setStage((b) => ({ ...b, [k]: 'saving' }));
+    const clear = () => setStage((b) => { const n = { ...b }; delete n[k]; return n; });
     data.checkAttendance({ date: day.day, kind: day.kind, name: x.name, cls: x.cls, present: next })
-      .catch((e) => { setOver((o) => ({ ...o, [k]: !next })); toast(e.message); })
-      .finally(() => setBusy((b) => ({ ...b, [k]: false })));
+      .then(() => {
+        setStage((b) => ({ ...b, [k]: next ? 'on' : 'off' }));
+        try { navigator.vibrate?.(15); } catch { /* 진동 없음 */ }
+        window.setTimeout(() => setStage((b) => (b[k] === 'saving' ? b : (() => { const n = { ...b }; delete n[k]; return n; })())), 1800);
+      })
+      .catch((e) => { setOver((o) => ({ ...o, [k]: !next })); clear(); toast(e.message); });
   };
 
   return (
@@ -52,7 +58,13 @@ export function Attendance() {
             : <span className="small muted">이번 달 출석부 탭을 찾지 못했어요. 출석부에 새 달 탭을 만들고 A1에 "2027 1월"처럼 연도와 월을 적어 주세요.</span>}
         </section>
       )}
-      {sheet.loading && days.length === 0 && <section className="card"><span className="small muted">출석부를 불러오는 중이에요…</span></section>}
+      {sheet.loading && days.length === 0 && (
+        <section className="card stack g10" aria-busy="true">
+          <span className="small muted">구글 출석부를 불러오는 중이에요… (몇 초 걸려요)</span>
+          <div className="load-bar"><span /></div>
+        </section>
+      )}
+      {sheet.loading && days.length > 0 && <div className="load-bar thin" role="status" aria-label="출석부를 새로 불러오는 중"><span /></div>}
 
       {days.length > 0 && (
         <>
@@ -68,11 +80,16 @@ export function Attendance() {
             <div>
               {list.map((x) => {
                 const on = isOn(x);
+                const st = stage[key(x)];
                 return (
-                  <button key={x.name} className="list-row roomy row-btn" aria-pressed={on} disabled={busy[key(x)]} onClick={() => toggle(x)}>
+                  <button key={x.name} className={`list-row roomy row-btn att-row ${st ? `att-${st}` : ''}`} aria-pressed={on} aria-busy={st === 'saving'}
+                    onClick={() => st !== 'saving' && toggle(x)}>
                     <span className={`check-box ${on ? 'on' : ''}`}>{on && <Icon name="check" size={15} stroke={3} />}</span>
                     <span className={`f1 fs17 semi ${on ? 'ink' : 'ink-muted'}`}>{x.name}</span>
-                    <span className="small muted">{busy[key(x)] ? '저장 중…' : on ? '참석' : ''}</span>
+                    <span className={`small ${st === 'on' ? 'good-ink bold' : 'muted'}`} aria-live="polite">
+                      {st === 'saving' ? '출석부에 쓰는 중' : st === 'on' ? '출석 체크됐어요' : st === 'off' ? '지웠어요' : on ? '참석' : ''}
+                    </span>
+                    {st && <span className="att-gauge" aria-hidden="true"><span /></span>}
                   </button>
                 );
               })}

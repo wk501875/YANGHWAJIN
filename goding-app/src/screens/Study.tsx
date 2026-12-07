@@ -4,7 +4,7 @@ import * as data from '../api/data';
 import { useRemote } from '../lib/useRemote';
 import { personOf, STUDY_BLOCK_SEC, STUDY_BREAK_SEC, useApp, useDerived } from '../store/AppStore';
 import { readingFor } from '../lib/mccheyne';
-import { fmt1, GOAL_BONUS_HOURS, GOAL_CHOICES_SEC, rank, STUDY_DAY_MIN_SEC, studyScore } from '../lib/scoring';
+import { fmt1, GOAL_BONUS_HOURS, GOAL_CHOICES_SEC, rank, STUDY_DAY_MIN_SEC, studyRows, studyScore } from '../lib/scoring';
 import { Icon } from '../components/Icon';
 import { className, ConfirmButton, NameTag, Sheet } from '../components/ui';
 
@@ -136,10 +136,10 @@ export function Study() {
                 <span className={`num rank-no ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
                 <NameTag p={who} size={32} /><span className="num ml-auto">{hours}시간</span>
               </div>))
-            : rank(scores, studyScore, (x) => x.participatingStudy).map((c, i) => (
+            : rank(studyRows(scores), studyScore, (x) => x.participatingStudy).map((c, i) => (
               <div key={c.classId} className={`list-row ${c.classId === s.user!.classId ? 'bold' : ''}`}>
                 <span className={`num rank-no ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
-                <span className="f1">{className(c.classId)}</span>
+                <span className="f1">{c.name ?? className(c.classId)}</span>
                 <span className="small muted num">평균 {c.avgStudyHours}h{c.avgBonusHours > 0 ? ` +${c.avgBonusHours}` : ''} · 참여 {c.participatingStudy}/{c.members}</span>
                 <span className="num w54 right">{fmt1(studyScore(c))}</span>
               </div>))}

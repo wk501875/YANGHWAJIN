@@ -4,7 +4,7 @@ import type { Role } from '../api/types';
 import * as data from '../api/data';
 import { useApp } from '../store/AppStore';
 import { useRemote } from '../lib/useRemote';
-import { fmt1, rank, studyScore, wordScore } from '../lib/scoring';
+import { fmt1, isSolo, rank, studyScore, wordScore } from '../lib/scoring';
 import { className, classList, ConfirmButton, NameTag, PageHead, Sheet } from '../components/ui';
 
 const ROLES: Array<[Role, string]> = [['student', '학생'], ['officer', '학생 임원'], ['teacher', '교사(관리자)'], ['admin', '최고 관리자']];
@@ -39,8 +39,9 @@ export function Admin() {
 
   const pendingMembers = members.data.filter((m) => !m.approved && (m.classId || m.signupKind));
   const pendingGyoje = gyoje.data.filter((g) => g.gyoje?.status === 'pending');
-  const word = rank(scores, wordScore, (x) => x.participatingRead)[0];
-  const study = rank(scores, studyScore, (x) => x.participatingStudy)[0];
+  const classOnly = scores.filter((s) => !isSolo(s)); // 시상은 분반끼리만
+  const word = rank(classOnly, wordScore, (x) => x.participatingRead)[0];
+  const study = rank(classOnly, studyScore, (x) => x.participatingStudy)[0];
   const run = (p: Promise<unknown>, ok: string, after: () => void) => p.then(() => { toast(ok); after(); }).catch((e) => toast(e.message));
 
   const tiles: Array<[string, number, string]> = [

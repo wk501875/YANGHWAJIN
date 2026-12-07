@@ -4,7 +4,7 @@ import * as data from '../api/data';
 import { useRemote } from '../lib/useRemote';
 import { personOf, useApp, useDerived } from '../store/AppStore';
 import { dateKey, readingFor } from '../lib/mccheyne';
-import { fmt1, rank, studyScore, wordScore, wordScoreWithOneMore } from '../lib/scoring';
+import { fmt1, rank, studyRows, studyScore, wordScore, wordScoreWithOneMore } from '../lib/scoring';
 import { Icon } from '../components/Icon';
 import { className, nameLabel, WEEKDAYS } from '../components/ui';
 import { InstallCard } from '../components/InstallCard';
@@ -32,8 +32,8 @@ export function Home() {
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
   const myClass = scores.find((c) => c.classId === u.classId);
   const ranked = kind === 'word'
-    ? rank(scores, wordScore, (x) => x.participatingRead).map((x) => [x.classId, wordScore(x)] as const)
-    : rank(scores, studyScore, (x) => x.participatingStudy).map((x) => [x.classId, studyScore(x)] as const);
+    ? rank(scores, wordScore, (x) => x.participatingRead).map((x) => [x.classId, wordScore(x), x.name] as const)
+    : rank(studyRows(scores), studyScore, (x) => x.participatingStudy).map((x) => [x.classId, studyScore(x), x.name] as const);
   // Early in the month every class is at 0: a "1위 0.0점" list would be arbitrary, so explain instead.
   const allZero = ranked.length > 0 && ranked.every(([, v]) => v === 0);
   const members = classNow.members;
@@ -129,10 +129,10 @@ export function Home() {
         {scoresLoading && ranked.length === 0 && !scoresErr && <div className="small muted py8">순위를 불러오는 중…</div>}
         {!scoresErr && !scoresLoading && ranked.length === 0 && <div className="small muted py8">이번 달 기록이 아직 없어요. 맥체인을 읽으면 순위가 생겨요.</div>}
         {!scoresErr && !scoresLoading && allZero && <div className="small muted py8">{kind === 'word' ? '한 달에 4일 이상 읽은 친구가 생기면 순위가 시작돼요.' : '한 달에 4일 이상(하루 10분 이상) 공부한 친구가 생기면 순위가 시작돼요.'}</div>}
-        {!allZero && ranked.map(([id, score], i) => (
+        {!allZero && ranked.map(([id, score, name], i) => (
           <div key={id} className={`rank-row ${id === u.classId ? 'mine' : ''}`}>
             <span className={`rank-no ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
-            <span className="f1">{className(id)}{id === u.classId ? ' · 우리' : ''}</span>
+            <span className="f1">{name ?? className(id)}{id === u.classId ? ' · 우리' : ''}</span>
             <span className="num semi">{fmt1(score)}점</span>
           </div>
         ))}

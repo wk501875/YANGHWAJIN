@@ -237,7 +237,7 @@ export async function classScores(): Promise<ClassScore[]> {
   if (!supabase) return mock.SCORES;
   const rows = check(await db().from('class_scores').select('*'), '분반 점수') as Array<Record<string, number | string>>;
   return rows.filter((r) => Number(r.members) > 0).map((r) => ({
-    classId: String(r.class_id), members: Number(r.members),
+    classId: String(r.class_id), members: Number(r.members), ...(String(r.class_id).startsWith('solo:') ? { name: `${r.name} 선생님` } : {}),
     avgChapters: Math.round(Number(r.avg_chapters) * 10) / 10, avgShares: Math.round(Number(r.avg_shares) * 10) / 10,
     avgStudyHours: Math.round(Number(r.avg_study_hours) * 10) / 10, avgBonusHours: Math.round(Number(r.avg_bonus_hours ?? 0) * 10) / 10,
     avgAttendBonus: Math.round(Number(r.avg_attend_bonus ?? 0) * 10) / 10,

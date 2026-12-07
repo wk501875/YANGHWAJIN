@@ -29,4 +29,9 @@ export function rank<T extends ClassScore>(list: T[], score: (s: T) => number, p
   return [...list].sort((a, b) => score(b) - score(a) || part(b) / b.members - part(a) / a.members || (a.classId < b.classId ? -1 : a.classId > b.classId ? 1 : 0));
 }
 
+/** 분반 없는 선생님 한 줄 (분반 레이스에는 나오지만 시상은 분반끼리만). */
+export const isSolo = (s: ClassScore) => s.classId.startsWith('solo:');
+/** 열공왕: 공부 기록이 없는 선생님 한 줄은 빼요 (시범 기간이 끝나면 0이라). */
+export const studyRows = <T extends ClassScore>(l: T[]) => l.filter((s) => !isSolo(s) || s.avgStudyHours > 0);
+
 export const fmt1 = (n: number) => n.toFixed(1);

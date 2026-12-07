@@ -44,7 +44,8 @@ export interface Verse {
 }
 
 export interface ClassScore {
-  classId: string;
+  classId: string; // 분반 없는 선생님은 'solo:<id>' (혼자 한 줄)
+  name?: string; // solo일 때 그 선생님 이름
   avgChapters: number;
   avgShares: number;
   avgStudyHours: number;

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import * as data from '../api/data';
 import { useApp } from '../store/AppStore';
 import { useRemote } from '../lib/useRemote';
-import { Icon } from '../components/Icon';
 import { className, PageHead } from '../components/ui';
 
 const dayKey = (d: data.AttendDay) => `${d.day}|${d.kind}`;
@@ -11,15 +10,18 @@ const dayLabel = (d: data.AttendDay) => { const [, m, dd] = d.day.split('-').map
 /** 다음 토요일 (KST, 오늘이 토요일이면 오늘) → "12.5" */
 const nextSat = () => { const d = new Date(Date.now() + 9 * 3600e3); d.setUTCDate(d.getUTCDate() + ((6 - d.getUTCDay() + 7) % 7)); return `${d.getUTCMonth() + 1}.${d.getUTCDate()}`; };
 
-/** 선생님 출석 체크: 날짜와 분반을 고르고 학생 이름을 누르면 구글 출석부의 그 칸에 바로 표시돼요. */
+const DONE: Record<data.AttendState, string> = { present: '참석으로 적었어요', absent: '불참으로 적었어요', none: '지웠어요' };
+
+/** 선생님 출석 체크: 날짜와 분반을 고르고 학생마다 참석·불참을 누르면 구글 출석부의 그 칸에 바로 적혀요. */
 export function Attendance() {
   const { s, toast } = useApp();
   const cached = data.lastAttendanceSheet();
   const sheet = useRemote(data.attendanceSheet, cached ?? ({ configured: true, days: [], students: [] } as data.AttendanceSheet));
   const [pickedDay, setDay] = useState('');
   const [pickedCls, setCls] = useState('');
-  const [over, setOver] = useState<Record<string, boolean>>({}); // 누른 뒤 바뀐 값 (출석부에 쓰는 중이거나 쓴 값)
-  const [stage, setStage] = useState<Record<string, 'saving' | 'on' | 'off'>>({}); // 출석부에 쓰는 중 → 다 썼어요 (잠깐 보여 주고 사라져요)
+  const [over, setOver] = useState<Record<string, data.AttendState>>({}); // 누른 뒤 바뀐 값 (출석부에 쓰는 중이거나 쓴 값)
+  const [stage, setStage] = useState<Record<string, 'saving' | data.AttendState>>({}); // 출석부에 쓰는 중 → 다 썼어요 (잠깐 보여 주고 사라져요)
+  const [bulk, setBulk] = useState(false);
 
   const { days, students } = sheet.data;
   const day = days.find((d) => dayKey(d) === pickedDay) ?? days[0];
@@ -28,22 +30,44 @@ export function Attendance() {
   const cls = classes.includes(pickedCls) ? pickedCls : classes.includes(mine) ? mine : classes[0] ?? '';
   const list = students.filter((x) => x.cls === cls);
   const key = (x: data.AttendStudent) => `${day ? dayKey(day) : ''}|${x.cls}|${x.name}`;
-  const isOn = (x: data.AttendStudent) => over[key(x)] ?? (day ? !!x[day.kind][day.day] : false);
-  const count = list.filter(isOn).length;
+  const stateOf = (x: data.AttendStudent): data.AttendState => over[key(x)] ?? (day ? data.attendState(x, day) : 'none');
+  const n = { present: 0, absent: 0, none: 0 };
+  for (const x of list) n[stateOf(x)]++;
+  const rest = list.filter((x) => stateOf(x) === 'none' && stage[key(x)] !== 'saving');
 
-  const toggle = (x: data.AttendStudent) => {
+  const done = (ks: string[], st: data.AttendState) => {
+    setStage((b) => { const c = { ...b }; for (const k of ks) c[k] = st; return c; });
+    try { navigator.vibrate?.(15); } catch { /* 진동 없음 */ }
+    window.setTimeout(() => setStage((b) => { const c = { ...b }; for (const k of ks) if (c[k] !== 'saving') delete c[k]; return c; }), 1800);
+  };
+  const undo = (ks: string[], prev: Record<string, data.AttendState>, e: Error) => {
+    setOver((o) => ({ ...o, ...prev }));
+    setStage((b) => { const c = { ...b }; for (const k of ks) delete c[k]; return c; });
+    toast(e.message);
+  };
+
+  /** 참석·불참 버튼: 같은 걸 한 번 더 누르면 빈칸으로 */
+  const pick = (x: data.AttendStudent, want: 'present' | 'absent') => {
     if (!day) return;
-    const k = key(x), next = !isOn(x);
+    const k = key(x), prev = stateOf(x), next: data.AttendState = prev === want ? 'none' : want;
     setOver((o) => ({ ...o, [k]: next }));
     setStage((b) => ({ ...b, [k]: 'saving' }));
-    const clear = () => setStage((b) => { const n = { ...b }; delete n[k]; return n; });
-    data.checkAttendance({ date: day.day, kind: day.kind, name: x.name, cls: x.cls, present: next })
-      .then(() => {
-        setStage((b) => ({ ...b, [k]: next ? 'on' : 'off' }));
-        try { navigator.vibrate?.(15); } catch { /* 진동 없음 */ }
-        window.setTimeout(() => setStage((b) => (b[k] === 'saving' ? b : (() => { const n = { ...b }; delete n[k]; return n; })())), 1800);
-      })
-      .catch((e) => { setOver((o) => ({ ...o, [k]: !next })); clear(); toast(e.message); });
+    data.checkAttendance({ date: day.day, kind: day.kind, name: x.name, cls: x.cls, state: next })
+      .then(() => done([k], next))
+      .catch((e) => undo([k], { [k]: prev }, e));
+  };
+
+  /** 아직 안 적은 학생 모두 불참으로 */
+  const absentAll = () => {
+    if (!day || !rest.length) return;
+    const ks = rest.map(key), prev = Object.fromEntries(ks.map((k) => [k, 'none' as const]));
+    setBulk(true);
+    setOver((o) => ({ ...o, ...Object.fromEntries(ks.map((k) => [k, 'absent' as const])) }));
+    setStage((b) => ({ ...b, ...Object.fromEntries(ks.map((k) => [k, 'saving' as const])) }));
+    data.absentRest({ date: day.day, kind: day.kind, cls, names: rest.map((x) => x.name) })
+      .then(() => done(ks, 'absent'))
+      .catch((e) => undo(ks, prev, e))
+      .finally(() => setBulk(false));
   };
 
   return (
@@ -76,25 +100,32 @@ export function Attendance() {
           </div>
 
           <section className="card stack g6">
-            <div className="card-head"><h3>{cls}</h3><span className="small muted num">참석 {count} / {list.length}명</span></div>
+            <div className="card-head"><h3>{cls}</h3><span className="small muted num">참석 {n.present} · 불참 {n.absent}{n.none ? ` · 안 적음 ${n.none}` : ''}</span></div>
             <div>
               {list.map((x) => {
-                const on = isOn(x);
-                const st = stage[key(x)];
+                const st = stateOf(x);
+                const sg = stage[key(x)];
                 return (
-                  <button key={x.name} className={`list-row roomy row-btn att-row ${st ? `att-${st}` : ''}`} aria-pressed={on} aria-busy={st === 'saving'}
-                    onClick={() => st !== 'saving' && toggle(x)}>
-                    <span className={`check-box ${on ? 'on' : ''}`}>{on && <Icon name="check" size={15} stroke={3} />}</span>
-                    <span className={`f1 fs17 semi ${on ? 'ink' : 'ink-muted'}`}>{x.name}</span>
-                    <span className={`small ${st === 'on' ? 'good-ink bold' : 'muted'}`} aria-live="polite">
-                      {st === 'saving' ? '출석부에 쓰는 중' : st === 'on' ? '출석 체크됐어요' : st === 'off' ? '지웠어요' : on ? '참석' : ''}
+                  <div key={x.name} className={`list-row roomy att-row ${sg ? `att-${sg === 'saving' ? 'saving' : sg === 'none' ? 'off' : 'on'}` : ''}`} aria-busy={sg === 'saving'}>
+                    <span className="f1 min0">
+                      <span className={`fs17 semi block ${st === 'present' ? 'ink' : 'ink-muted'}`}>{x.name}</span>
+                      <span className={`tiny ${sg && sg !== 'saving' && sg !== 'none' ? 'good-ink bold' : 'muted'}`} aria-live="polite">
+                        {sg === 'saving' ? '출석부에 쓰는 중' : sg ? DONE[sg] : st === 'none' ? '아직 안 적었어요' : ''}
+                      </span>
                     </span>
-                    {st && <span className="att-gauge" aria-hidden="true"><span /></span>}
-                  </button>
+                    <span className="att-pick" role="group" aria-label={`${x.name} 출석`}>
+                      <button className="att-yes" aria-pressed={st === 'present'} disabled={sg === 'saving'} onClick={() => pick(x, 'present')}>참석</button>
+                      <button className="att-no" aria-pressed={st === 'absent'} disabled={sg === 'saving'} onClick={() => pick(x, 'absent')}>불참</button>
+                    </span>
+                    {sg && <span className="att-gauge" aria-hidden="true"><span /></span>}
+                  </div>
                 );
               })}
             </div>
-            <span className="tiny muted">이름을 누르면 구글 출석부의 {day ? dayLabel(day) : ''} 칸에 바로 표시돼요. 한 번 더 누르면 지워져요.</span>
+            {rest.length > 0 && (
+              <button className="btn soft" disabled={bulk} onClick={absentAll}>안 적은 {rest.length}명 모두 불참으로</button>
+            )}
+            <span className="tiny muted">누르면 구글 출석부의 {day ? dayLabel(day) : ''} 칸에 바로 적혀요. 같은 버튼을 한 번 더 누르면 빈칸으로 돌아가요.</span>
           </section>
         </>
       )}

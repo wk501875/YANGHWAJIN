@@ -415,3 +415,9 @@ mark.hit { background: var(--hl-yellow); color: inherit; border-radius: 3px; pad
 @keyframes load-slide { from { left: -35%; } to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .att-saving .att-gauge > span { animation: none; width: 60%; } .load-bar > span { animation: none; left: 0; width: 100%; opacity: .5; } }
 .good-ink { color: var(--good-ink); }
+/* 출석 체크: 학생마다 참석·불참 버튼 */
+.att-pick { display: flex; gap: 6px; flex: none; }
+.att-pick button { min-width: 56px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600; }
+.att-pick .att-yes[aria-pressed='true'] { background: var(--good-soft); border-color: var(--good); color: var(--good-ink); }
+.att-pick .att-no[aria-pressed='true'] { background: var(--danger-soft); border-color: var(--danger); color: var(--danger-ink); }
+.att-pick button:disabled { opacity: .6; }

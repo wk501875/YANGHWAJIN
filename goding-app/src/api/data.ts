@@ -484,7 +484,7 @@ export async function pushGyojeSheet(postId: string): Promise<SheetMark> {
   if (!supabase) return { ok: true, marked: 0 };
   return (await callFunction<{ sheet: SheetMark }>('attendance', { action: 'push', postId })).sheet;
 }
-export type SheetMonths = Record<string, Array<{ name: string; cls: string; sat: Record<string, boolean>; sun: Record<string, boolean> }>>;
+export type SheetMonths = Record<string, Array<{ name: string; cls: string; sat: Record<string, boolean>; sun: Record<string, boolean>; satX?: Record<string, boolean>; sunX?: Record<string, boolean> }>>;
 /** 출석부(구글 시트)의 이번 달·지난달 고등 출석. 연동 전이면 configured=false. */
 export async function sheetAttendance(): Promise<{ configured: boolean; months: SheetMonths; why?: string }> {
   if (!supabase) return { configured: false, months: {} };
@@ -496,7 +496,10 @@ export async function sheetAttendance(): Promise<{ configured: boolean; months: 
 // ---------------------------------------------------------------- 출석 체크 (선생님)
 
 export type AttendDay = { day: string; kind: 'sat' | 'sun' };
-export type AttendStudent = { name: string; cls: string; sat: Record<string, boolean>; sun: Record<string, boolean> };
+/** sat/sun: 참석한 날 true. satX/sunX: 출석부에 불참이라고 적힌 날 (빈칸은 아직 안 적은 것). */
+export type AttendStudent = { name: string; cls: string; sat: Record<string, boolean>; sun: Record<string, boolean>; satX: Record<string, boolean>; sunX: Record<string, boolean> };
+export type AttendState = 'present' | 'absent' | 'none';
+export const attendState = (x: AttendStudent, d: AttendDay): AttendState => (x[d.kind][d.day] ? 'present' : x[`${d.kind}X`]?.[d.day] ? 'absent' : 'none');
 export interface AttendanceSheet { configured: boolean; why?: string; days: AttendDay[]; students: AttendStudent[] }
 
 /** 지난달·이번 달 출석부를 학생(분반+이름)별로 합치고, 출석부에 있는 오늘까지의 토/일 날짜를 최근 순으로. */
@@ -504,8 +507,8 @@ export function mergeAttendance(months: SheetMonths): Pick<AttendanceSheet, 'day
   const by = new Map<string, AttendStudent>();
   for (const x of Object.values(months).flat()) {
     const k = `${x.cls}\u0000${x.name}`;
-    const cur = by.get(k) ?? { name: x.name, cls: x.cls, sat: {}, sun: {} };
-    Object.assign(cur.sat, x.sat); Object.assign(cur.sun, x.sun); by.set(k, cur);
+    const cur = by.get(k) ?? { name: x.name, cls: x.cls, sat: {}, sun: {}, satX: {}, sunX: {} };
+    Object.assign(cur.sat, x.sat); Object.assign(cur.sun, x.sun); Object.assign(cur.satX, x.satX ?? {}); Object.assign(cur.sunX, x.sunX ?? {}); by.set(k, cur);
   }
   const students = [...by.values()];
   const days = new Map<string, AttendDay>();
@@ -537,14 +540,33 @@ export async function attendanceSheet(): Promise<AttendanceSheet> {
   return out;
 }
 
-/** 한 학생의 그 날짜 칸을 참석으로 표시하거나 지운다 (구글 출석부에 바로 반영). */
-export async function checkAttendance(a: { date: string; kind: 'sat' | 'sun'; name: string; cls: string; present: boolean }): Promise<void> {
+function setMock(name: string, cls: string, kind: 'sat' | 'sun', date: string, st: AttendState, onlyBlank = false) {
+  for (const x of Object.values(mockMonths()).flat()) {
+    if (x.name !== name || x.cls !== cls) continue;
+    const X = (x[`${kind}X`] ??= {});
+    if (onlyBlank && (x[kind][date] || X[date])) continue;
+    x[kind][date] = st === 'present'; X[date] = st === 'absent';
+  }
+}
+
+/** 한 학생의 그 날짜 칸을 참석·불참·빈칸으로 (구글 출석부에 바로 반영). */
+export async function checkAttendance(a: { date: string; kind: 'sat' | 'sun'; name: string; cls: string; state: AttendState }): Promise<void> {
   if (!supabase) {
     await new Promise((r) => setTimeout(r, 1500)); // 실제 출석부처럼 조금 걸리게
-    for (const x of Object.values(mockMonths()).flat()) if (x.name === a.name && x.cls === a.cls) x[a.kind][a.date] = a.present;
+    setMock(a.name, a.cls, a.kind, a.date, a.state);
     return;
   }
-  await callFunction('attendance', { action: 'check', ...a });
+  await callFunction('attendance', { action: 'check', ...a, present: a.state === 'present' });
+}
+
+/** 그 반에서 아직 안 적은 학생들을 한꺼번에 불참으로 (참석 칸은 그대로). */
+export async function absentRest(a: { date: string; kind: 'sat' | 'sun'; cls: string; names: string[] }): Promise<void> {
+  if (!supabase) {
+    await new Promise((r) => setTimeout(r, 1800));
+    for (const n of a.names) setMock(n, a.cls, a.kind, a.date, 'absent', true);
+    return;
+  }
+  await callFunction('attendance', { action: 'absentRest', ...a });
 }
 
 export async function reviseGyoje(postId: string, note: string) {

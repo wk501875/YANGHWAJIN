@@ -36,7 +36,7 @@ assert.ok(!L.students.some((s) => s.name === '전체 인원' || s.name === '중�
 // 읽기: 오늘(12.6) 이후 날짜는 빠짐
 const r = A.readHigh(values, L, 2026, '2026-12-06');
 assert.strictEqual(r.length, 6);
-assert.deepStrictEqual(r[0], { name: '가고일', cls: '고등형제 1학년', sat: { '2026-12-05': true }, sun: { '2026-12-06': true } });
+assert.deepStrictEqual(r[0], { name: '가고일', cls: '고등형제 1학년', sat: { '2026-12-05': true }, sun: { '2026-12-06': true }, satX: {}, sunX: {} });
 assert.strictEqual(r[1].sat['2026-12-05'], false);
 
 // 표시: 고등만, 중등 동명이는 무시, 같은 이름은 분반으로 고름, 모르는 이름은 unmatched
@@ -56,4 +56,25 @@ assert.strictEqual(A.chooseMark(empty, L, '=SUM(D9:K9)'), 1);
 assert.strictEqual(A.chooseMark(empty, L, '=COUNTIF(D9:K9,"○")'), '○');
 assert.strictEqual(A.chooseMark(empty, L, '=COUNTA(D9:K9)'), 'O');
 assert.ok(!A.isPresent('X') && !A.isPresent('불참') && !A.isPresent('') && A.isPresent(1) && A.isPresent('O'));
+
+// 불참: 읽기 (불참이라고 적힌 날만 satX), 표시 값, 칸에 쓸 값
+const withX = values.map((x) => x.slice()); withX[L.students.find((s) => s.name === '가고이').row][3] = '불참';
+const rx = A.readHigh(withX, L, 2026, '2026-12-06');
+assert.deepStrictEqual(rx[1].satX, { '2026-12-05': true }); assert.strictEqual(rx[1].sat['2026-12-05'], false);
+assert.deepStrictEqual(rx[2].satX, {}, '빈칸은 불참이 아님');
+assert.ok(A.isAbsent('불참') && A.isAbsent('X') && !A.isAbsent('') && !A.isAbsent(false) && !A.isAbsent('O'));
+assert.strictEqual(A.chooseAbsent(withX, L, 'O', []), '불참', '이미 쓰인 불참 값');
+assert.strictEqual(A.chooseAbsent(empty, L, 'O', ['참석', '결석']), '결석', '드롭다운 목록');
+assert.strictEqual(A.chooseAbsent(empty, L, '참석', []), '불참');
+assert.strictEqual(A.chooseAbsent(empty, L, 1, []), 0);
+assert.strictEqual(A.chooseAbsent(empty, L, 'O', []), 'X');
+assert.strictEqual(A.chooseMark(empty, L, '', ['불참', '참석']), '참석', '드롭다운의 참석 글자');
+assert.strictEqual(A.nextValue('absent', '', 'O', 'X', false), 'X');
+assert.strictEqual(A.nextValue('absent', 'O', 'O', 'X', false), 'X', '참석을 불참으로');
+assert.strictEqual(A.nextValue('absent', 'O', 'O', 'X', true), null, '나머지 불참은 빈칸만');
+assert.strictEqual(A.nextValue('absent', 'X', 'O', 'X', false), null);
+assert.strictEqual(A.nextValue('mark', 'X', 'O', 'X'), 'O', '불참을 참석으로');
+assert.strictEqual(A.nextValue('mark', 'O', 'O', 'X'), null);
+assert.strictEqual(A.nextValue('unmark', 'X', 'O', 'X'), '');
+assert.strictEqual(A.nextValue('unmark', '', 'O', 'X'), null);
 console.log('attendance.gs: all checks passed');

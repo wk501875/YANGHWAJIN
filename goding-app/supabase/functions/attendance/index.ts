@@ -3,7 +3,8 @@
 //  { action: 'push', postId }                         → 승인된 교제록 참석자를 출석부에 다시 표시
 //  { action: 'sync' }                                 → 이번 달·지난달 출석을 attendance_marks로 옮김 (말씀왕 출석 보너스용).
 //                                                       매시간 cron이 x-push-secret로 부르고, 선생님도 부를 수 있음.
-//  { action: 'check', date, kind, name, cls, present } → 출석 체크 화면: 한 학생의 그 날짜 칸에 참석 표시/지우기
+//  { action: 'check', date, kind, name, cls, state }  → 출석 체크 화면: 한 학생의 그 날짜 칸을 참석/불참/빈칸으로 (state: 'present'|'absent'|'none', 예전 화면은 present: bool)
+//  { action: 'absentRest', date, kind, cls, names }  → 그 반에서 아직 안 적은(빈칸) 학생들을 한꺼번에 불참으로
 //  { action: 'absence', dry? }                         → 토요교제나 주일 2번 연속 불참 학생 수를 담임 선생님께 알림.
 //                                                       일요일 저녁 cron이 x-push-secret로 부름. dry면 반별 숫자만 돌려줌.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
@@ -16,6 +17,7 @@ const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE
 });
 
 type SheetStudent = { name: string; cls: string; sat: Record<string, boolean>; sun: Record<string, boolean> };
+const OLD_SCRIPT = '불참 표시는 출석부 스크립트를 새 버전으로 배포한 뒤에 돼요. 관리자에게 배포를 부탁해 주세요.';
 
 /** KST 기준 이번 달과 지난달 ('YYYY-MM') */
 function recentMonths(): string[] {
@@ -58,19 +60,21 @@ async function absenceAlert(dry: boolean): Promise<{ configured: boolean; classe
 }
 
 /** 출석 체크 화면에서 한 칸 바꾸기. 출석부에 쓰고, 말씀왕 보너스용 attendance_marks도 바로 맞춘다. */
-async function checkOne(body: { date?: unknown; kind?: unknown; name?: unknown; cls?: unknown; present?: unknown }) {
+async function checkOne(body: { date?: unknown; kind?: unknown; name?: unknown; cls?: unknown; present?: unknown; state?: unknown }) {
   const date = String(body.date ?? ''), kind = body.kind === 'sun' ? 'sun' : 'sat', name = String(body.name ?? '').trim(), cls = String(body.cls ?? '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !name) return json({ status: 'error', result: '날짜와 이름이 필요해요.' }, 400);
   if (date > kstToday()) return json({ status: 'error', result: '아직 오지 않은 날은 체크할 수 없어요.' }, 400);
   if (!sheetConfigured()) return json({ status: 'error', result: '출석부 연동 전이에요.' }, 400);
-  const present = body.present !== false;
+  const state = body.state === 'absent' || body.state === 'none' || body.state === 'present' ? body.state : body.present === false ? 'none' : 'present';
+  const present = state === 'present';
   let r: { marked: number; unmatched: string[]; ms?: number; fast?: boolean };
   const t0 = Date.now();
   const clsRow = Promise.resolve(admin.from('classes').select('id').eq('name', cls).maybeSingle()); // 출석부에 쓰는 동안 같이 찾아 둬요 (Promise.resolve로 바로 시작)
   try {
-    r = await callSheet({ action: present ? 'mark' : 'unmark', date, kind, names: [name], classes: cls ? { [name]: cls } : {} });
+    r = await callSheet({ action: { present: 'mark', absent: 'absent', none: 'unmark' }[state], date, kind, names: [name], classes: cls ? { [name]: cls } : {} });
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);
+    if (state === 'absent' && why.includes('알 수 없는 요청')) return json({ status: 'error', result: OLD_SCRIPT }, 400);
     if (!present && why.includes('알 수 없는 요청')) return json({ status: 'error', result: '출석 취소는 출석부 스크립트를 새 버전으로 배포한 뒤에 돼요. 지금은 출석부에서 직접 지워 주세요.' }, 400);
     return json({ status: 'error', result: why }, 400);
   }
@@ -81,7 +85,23 @@ async function checkOne(body: { date?: unknown; kind?: unknown; name?: unknown; 
     const q = present ? admin.from('attendance_marks').upsert(row, { ignoreDuplicates: true }) : admin.from('attendance_marks').delete().match(row);
     const { error } = await q; if (error) console.error('attendance_marks', error.message);
   }
-  return json({ status: 'ok', present, timing: { auth: authMs, total: Date.now() - t0, script: r.ms ?? null, fast: !!r.fast } }); // 속도 확인용 (화면에는 안 씀)
+  return json({ status: 'ok', present, state, timing: { auth: authMs, total: Date.now() - t0, script: r.ms ?? null, fast: !!r.fast } }); // 속도 확인용 (화면에는 안 씀)
+}
+
+/** 그 반에서 빈칸인 학생들을 한꺼번에 불참으로 (참석으로 적힌 칸은 그대로). 참석이 바뀌지 않으니 attendance_marks는 그대로. */
+async function absentRest(body: { date?: unknown; kind?: unknown; cls?: unknown; names?: unknown }) {
+  const date = String(body.date ?? ''), kind = body.kind === 'sun' ? 'sun' : 'sat', cls = String(body.cls ?? '').trim();
+  const names = (Array.isArray(body.names) ? body.names : []).map((n) => String(n).trim()).filter(Boolean).slice(0, 60);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !names.length) return json({ status: 'error', result: '날짜와 이름이 필요해요.' }, 400);
+  if (date > kstToday()) return json({ status: 'error', result: '아직 오지 않은 날은 체크할 수 없어요.' }, 400);
+  if (!sheetConfigured()) return json({ status: 'error', result: '출석부 연동 전이에요.' }, 400);
+  try {
+    const r = await callSheet<{ changed?: number; unmatched: string[] }>({ action: 'absent', onlyBlank: true, date, kind, names, classes: Object.fromEntries(names.map((n) => [n, cls])) });
+    return json({ status: 'ok', changed: r.changed ?? 0, unmatched: r.unmatched });
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    return json({ status: 'error', result: why.includes('알 수 없는 요청') ? OLD_SCRIPT : why }, 400);
+  }
 }
 
 /** 출석부 → attendance_marks. 출석부에서 읽은 달만 통째로 바꾼다 (탭이 없거나 읽기에 실패한 달은 그대로 둔다). */
@@ -156,6 +176,7 @@ Deno.serve(async (req) => {
       }
     }
     if (body.action === 'check') return await checkOne(body);
+    if (body.action === 'absentRest') return await absentRest(body);
     if (body.action === 'absence') return json({ status: 'ok', ...(await absenceAlert(true)) }); // 선생님은 미리보기만
     if (body.action === 'push') {
       const { data: post } = await admin.from('posts').select('id, gyoje_status, gyoje_date, gyoje_attendees, gyoje_attendee_names').eq('id', body.postId).eq('kind', 'gyoje').single();

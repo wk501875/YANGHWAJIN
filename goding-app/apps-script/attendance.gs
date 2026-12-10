@@ -11,8 +11,10 @@
  *           → 고등 학생별 토요교제/주일 출석 (날짜별 참석 여부)
  *  - mark : { action: 'mark', date: '2026-12-05', kind: 'sat', names: ['홍길동'], classes: { '홍길동': '고등형제 1학년' } }
  *           → 그 날짜 토요교제 칸에 참석 표시. 지우지는 않습니다 (손으로 쓴 칸, 다른 교제록 표시 유지).
+ *  - absent: { action: 'absent', date, kind, names, classes, onlyBlank? }
+ *           → 그 칸에 불참 표시. onlyBlank면 비어 있는 칸만 (앱의 "나머지 불참" 버튼).
  *  - unmark: { action: 'unmark', date, kind: 'sat'|'sun', names, classes }
- *           → 앱의 출석 체크 화면에서 선생님이 잘못 누른 참석 표시를 지울 때만 씁니다.
+ *           → 앱의 출석 체크 화면에서 선생님이 칸을 비울 때 (참석·불참 표시를 지움).
  *
  * 빠르게 하려고 탭 위치와 표 구조를 6시간 기억해요 (CacheService). 쓰기 전에 그 줄의 이름 칸과
  * 날짜 머리칸을 다시 읽어 확인하고, 행·열 수나 이름·날짜가 다르면 예전처럼 탭 전체를 읽어요.
@@ -67,19 +69,55 @@ function findLayout(values) {
   return { headerRow: headerRow, nameCol: nameCol, classCol: classCol, subtotalCol: subtotalCol, dates: dates, students: students };
 }
 
+/** 불참으로 적힌 칸 (빈칸은 아직 안 적은 것) */
+function isAbsent(v) {
+  var s = String(v === null || v === undefined ? '' : v).trim();
+  return s !== '' && (ABSENT.indexOf(s) >= 0 || /불참|결석/.test(s)); // 체크박스의 빈 칸(FALSE)은 불참이 아니라 안 적은 것
+}
+
+/** 날짜 칸 드롭다운(데이터 확인 목록)에서 참석·불참 글자 찾기: { present, absent } (없으면 빈 값) */
+function listMarks(list) {
+  var out = { present: '', absent: '' };
+  (list || []).forEach(function (x) {
+    var s = String(x).trim();
+    if (!out.absent && isAbsent(s)) out.absent = s;
+    else if (!out.present && /참석|출석|^o$|^○$|^v$|^✓$|^✔$/i.test(s)) out.present = s;
+  });
+  return out;
+}
+
+/** 불참 표시 값: 이미 쓰인 불참 값 → 드롭다운 목록 → 참석 표시에 맞춰 (참석→불참, 1→0, 그 밖엔 X). */
+function chooseAbsent(values, layout, present, list) {
+  for (var i = 0; i < layout.students.length; i++) {
+    for (var j = 0; j < layout.dates.length; j++) {
+      var v = values[layout.students[i].row][layout.dates[j].col];
+      if (isAbsent(v)) return v;
+    }
+  }
+  var lm = listMarks(list);
+  if (lm.absent) return lm.absent;
+  if (present === true) return false; // 체크박스: 불참은 체크 해제
+  if (present === 1 || present === '1') return 0;
+  if (/참석/.test(String(present))) return '불참';
+  if (/출석/.test(String(present))) return '결석';
+  return 'X';
+}
+
 function isPresent(v) {
   var s = String(v === null || v === undefined ? '' : v).trim();
   return s !== '' && ABSENT.indexOf(s) < 0 && s !== 'false' && s !== 'FALSE';
 }
 
-/** 참석 표시 값: 이미 쓰인 값 → 소계 수식 → 기본 "O". 소계가 SUM이면 1, COUNTIF(…,"○")면 그 글자. */
-function chooseMark(values, layout, subtotalFormula) {
+/** 참석 표시 값: 이미 쓰인 값 → 드롭다운 목록 → 소계 수식 → 기본 "O". 소계가 SUM이면 1, COUNTIF(…,"○")면 그 글자. */
+function chooseMark(values, layout, subtotalFormula, list) {
   for (var i = 0; i < layout.students.length; i++) {
     for (var j = 0; j < layout.dates.length; j++) {
       var v = values[layout.students[i].row][layout.dates[j].col];
       if (isPresent(v)) return v;
     }
   }
+  var lm = listMarks(list);
+  if (lm.present) return lm.present;
   var f = String(subtotalFormula || '').toUpperCase();
   var ci = String(subtotalFormula || '').match(/COUNTIFS?\s*\([^,]+,\s*"([^"]+)"/i);
   if (ci) return ci[1];
@@ -91,14 +129,17 @@ function iso(year, month, day) {
   return year + '-' + (month < 10 ? '0' : '') + month + '-' + (day < 10 ? '0' : '') + day;
 }
 
-/** 고등 학생별 출석: [{ name, cls, sat: {date: bool}, sun: {date: bool} }] (오늘 이후 날짜는 빼요) */
+/** 고등 학생별 출석: [{ name, cls, sat: {date: bool}, sun: {date: bool}, satX: {불참 날짜: true}, sunX }] (오늘 이후 날짜는 빼요)
+ *  sat/sun은 참석 여부(빈칸·불참은 false), satX/sunX는 불참이라고 적힌 날만. */
 function readHigh(values, layout, year, todayIso) {
   return layout.students.filter(function (s) { return s.section === '고등'; }).map(function (s) {
-    var out = { name: s.name, cls: s.cls, sat: {}, sun: {} };
+    var out = { name: s.name, cls: s.cls, sat: {}, sun: {}, satX: {}, sunX: {} };
     layout.dates.forEach(function (d) {
       var key = iso(year, d.month, d.day);
       if (todayIso && key > todayIso) return;
-      out[d.kind][key] = isPresent(values[s.row][d.col]);
+      var v = values[s.row][d.col];
+      out[d.kind][key] = isPresent(v);
+      if (isAbsent(v)) out[d.kind + 'X'][key] = true;
     });
     return out;
   });
@@ -145,9 +186,9 @@ function tabFor(year, month) {
 }
 
 /** 표 구조와 참석 표시 값을 기억해 둬요 (행·열 수가 그대로일 때만 씀). */
-function saveLayout(sheet, values, layout, mark) {
+function saveLayout(sheet, values, layout, mark, absent) {
   try {
-    CacheService.getScriptCache().put('lay:' + sheet.getSheetId(), JSON.stringify({ rows: values.length, cols: values[0] ? values[0].length : 0, layout: layout, mark: mark }), CACHE_SEC);
+    CacheService.getScriptCache().put('lay:' + sheet.getSheetId(), JSON.stringify({ rows: values.length, cols: values[0] ? values[0].length : 0, layout: layout, mark: mark, absent: absent }), CACHE_SEC);
   } catch (e) { /* 너무 크면 기억 안 함 */ }
 }
 
@@ -160,6 +201,7 @@ function fastCell(sheet, body) {
   var raw = CacheService.getScriptCache().get('lay:' + sheet.getSheetId());
   if (!raw) return null;
   var c = JSON.parse(raw);
+  if (c.absent === undefined) return null; // 예전 버전이 기억한 구조
   if (sheet.getLastRow() !== c.rows || sheet.getLastColumn() !== c.cols) return null;
   var d = String(body.date).split('-').map(Number);
   var plan;
@@ -171,7 +213,15 @@ function fastCell(sheet, body) {
   if (String(rowVals[L.nameCol - lo]).trim() !== plan.matched[0]) return null;
   var head = String(sheet.getRange(L.headerRow + 1, cell.col + 1).getDisplayValue()).trim().match(/^(\d{1,2})\s*\.\s*(\d{1,2})\s*\((토|일)\)$/);
   if (!head || Number(head[1]) !== d[1] || Number(head[2]) !== d[2] || (head[3] === '토' ? 'sat' : 'sun') !== (body.kind || 'sat')) return null;
-  return { row: cell.row, col: cell.col, value: rowVals[cell.col - lo], mark: c.mark, matched: plan.matched };
+  return { row: cell.row, col: cell.col, value: rowVals[cell.col - lo], mark: c.mark, absent: c.absent, matched: plan.matched };
+}
+
+/** 칸에 쓸 값 (그대로 두면 null). mark: 참석으로, absent: 불참으로 (onlyBlank면 빈칸만), unmark: 비우기. */
+function nextValue(action, cur, mark, absent, onlyBlank) {
+  var blank = String(cur === null || cur === undefined ? '' : cur).trim() === '';
+  if (action === 'unmark') return blank ? null : '';
+  if (action === 'absent') return isAbsent(cur) || (onlyBlank && !blank) ? null : absent;
+  return isPresent(cur) ? null : mark;
 }
 
 function reply(obj) {
@@ -197,7 +247,7 @@ function doPost(e) {
       return reply({ ok: true, months: months, ms: Date.now() - t0 });
     }
 
-    if (body.action === 'mark' || body.action === 'unmark') {
+    if (body.action === 'mark' || body.action === 'unmark' || body.action === 'absent') {
       var lock = LockService.getScriptLock(); lock.waitLock(20000);
       try {
         var d = String(body.date).split('-').map(Number);
@@ -205,34 +255,30 @@ function doPost(e) {
         if (!sheet) return reply({ ok: false, error: d[1] + '월 출석부 탭이 없어요 (A1에 "' + d[0] + ' ' + d[1] + '월"이 있어야 해요)' });
         var fast = fastCell(sheet, body);
         if (fast) {
-          var n = 0;
-          if (body.action === 'unmark') { if (isPresent(fast.value)) { sheet.getRange(fast.row + 1, fast.col + 1).setValue(''); n = 1; } }
-          else if (!isPresent(fast.value)) { sheet.getRange(fast.row + 1, fast.col + 1).setValue(fast.mark); n = 1; }
-          var res = { ok: true, tab: sheet.getName(), marked: 1, unmatched: [], fast: true, ms: Date.now() - t0 };
-          res[body.action === 'unmark' ? 'removed' : 'added'] = n;
-          return reply(res);
+          var nv = nextValue(body.action, fast.value, fast.mark, fast.absent, body.onlyBlank);
+          if (nv !== null) sheet.getRange(fast.row + 1, fast.col + 1).setValue(nv);
+          return reply({ ok: true, tab: sheet.getName(), marked: 1, changed: nv === null ? 0 : 1, added: nv === null ? 0 : 1, removed: nv === null ? 0 : 1, unmatched: [], fast: true, ms: Date.now() - t0 });
         }
         var values = sheet.getDataRange().getValues();
         var layout = findLayout(values);
         var firstHigh = layout.students.filter(function (s) { return s.section === '고등'; })[0];
         var formula = firstHigh && layout.subtotalCol >= 0 ? sheet.getRange(firstHigh.row + 1, layout.subtotalCol + 1).getFormula() : '';
-        var mark = chooseMark(values, layout, formula);
-        saveLayout(sheet, values, layout, mark);
-        var plan = planMarks(layout, d[0], body.date, body.kind || 'sat', body.names, body.classes);
-        if (body.action === 'unmark') {
-          var removed = 0;
-          plan.cells.forEach(function (c) {
-            if (!isPresent(values[c.row][c.col])) return; // 이미 비어 있거나 불참 표시
-            sheet.getRange(c.row + 1, c.col + 1).setValue(''); removed++;
-          });
-          return reply({ ok: true, tab: sheet.getName(), marked: plan.matched.length, removed: removed, unmatched: plan.unmatched, ms: Date.now() - t0 });
+        var list = [];
+        if (firstHigh && layout.dates.length) {
+          var dv = sheet.getRange(firstHigh.row + 1, layout.dates[0].col + 1).getDataValidation();
+          if (dv && dv.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) list = dv.getCriteriaValues()[0] || [];
         }
-        var added = 0;
+        var mark = chooseMark(values, layout, formula, list);
+        var absent = chooseAbsent(values, layout, mark, list);
+        saveLayout(sheet, values, layout, mark, absent);
+        var plan = planMarks(layout, d[0], body.date, body.kind || 'sat', body.names, body.classes);
+        var changed = 0;
         plan.cells.forEach(function (c) {
-          if (isPresent(values[c.row][c.col])) return; // 이미 표시됨
-          sheet.getRange(c.row + 1, c.col + 1).setValue(mark); added++;
+          var v = nextValue(body.action, values[c.row][c.col], mark, absent, body.onlyBlank);
+          if (v === null) return;
+          sheet.getRange(c.row + 1, c.col + 1).setValue(v); changed++;
         });
-        return reply({ ok: true, tab: sheet.getName(), marked: plan.matched.length, added: added, unmatched: plan.unmatched, ms: Date.now() - t0 });
+        return reply({ ok: true, tab: sheet.getName(), marked: plan.matched.length, changed: changed, added: changed, removed: changed, unmatched: plan.unmatched, marks: { present: mark, absent: absent }, ms: Date.now() - t0 });
       } finally { lock.releaseLock(); }
     }
     return reply({ ok: false, error: '알 수 없는 요청' });
@@ -249,4 +295,4 @@ function checkLayout() {
   Logger.log('탭: ' + tab.getName() + ' / 날짜 칸 ' + layout.dates.length + '개 / 고등 학생 ' + layout.students.filter(function (s) { return s.section === '고등'; }).length + '명');
 }
 
-if (typeof module !== 'undefined') module.exports = { parseTitle: parseTitle, findLayout: findLayout, isPresent: isPresent, chooseMark: chooseMark, readHigh: readHigh, planMarks: planMarks };
+if (typeof module !== 'undefined') module.exports = { parseTitle: parseTitle, findLayout: findLayout, isPresent: isPresent, isAbsent: isAbsent, chooseMark: chooseMark, chooseAbsent: chooseAbsent, listMarks: listMarks, nextValue: nextValue, readHigh: readHigh, planMarks: planMarks };

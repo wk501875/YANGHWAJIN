@@ -17,7 +17,7 @@ export function More() {
   ];
   if (u.role !== 'student') items.push(['/more/officer', 'users', '임원 게시판', '임원과 교사만 볼 수 있어요']);
   if (u.role === 'teacher' || u.role === 'admin') {
-    items.push(['/more/teacher', 'chat', '교사 게시판', '선생님들끼리 · 교제 게임']);
+    items.push(['/more/teacher', 'chat', '교사 게시판', '']);
     items.push(['/more/attendance', 'check', '출석 체크', '토요교제 · 주일 출석부에 바로 표시']);
     items.push(['/more/admin', 'shield', '관리자 홈', '승인 · 학생 현황 · 시상']);
   }
@@ -36,7 +36,7 @@ export function More() {
         {items.map(([to, icon, title, sub]) => (
           <Link key={to} to={to} className="list-row nodeco inherit">
             <span className="icon-tile"><Icon name={icon} size={20} /></span>
-            <span className="f1"><span className="bold">{title}</span><span className="tiny muted block">{sub}</span></span>
+            <span className="f1"><span className="bold">{title}</span>{sub && <span className="tiny muted block">{sub}</span>}</span>
             <span className="muted">›</span>
           </Link>
         ))}

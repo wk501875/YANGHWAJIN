@@ -7,12 +7,16 @@ import { QnaHost, type QPub } from '../lib/qna';
 
 interface Who { uid: string; name: string }
 
+/** 관리자 테스트용 가상 선생님 (이 폰에만 있어요. 혼자서도 게임이 끝까지 도는지 볼 수 있게) */
+const BOTS: Who[] = [{ uid: 'test-1', name: '가상1' }, { uid: 'test-2', name: '가상2' }, { uid: 'test-3', name: '가상3' }];
+
 /** 교사 게시판 > 질문 교제 — 질문자와 질문받을 사람을 랜덤으로 뽑고, 선생님들이 각자 폰으로 같은 화면을 실시간으로 봐요. */
 export function QnaGame() {
   const { s } = useApp();
   const u = s.user!;
   const me = u.id ?? u.userid;
   const myName = u.username;
+  const admin = u.role === 'admin';
 
   const [status, setStatus] = useState<'connecting' | 'on' | 'off'>(supabase ? 'connecting' : 'off');
   const [pub, setPub] = useState<QPub | null>(null);
@@ -22,6 +26,9 @@ export function QnaGame() {
   const hostRef = useRef<QnaHost | null>(null);
   const peopleRef = useRef<Who[]>([]);
   const names = useRef(new Map<string, string>());
+  const [bots, setBots] = useState(false);
+  const botsRef = useRef(false);
+  const readRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     if (!supabase) return;
@@ -35,11 +42,13 @@ export function QnaGame() {
         const f = arr[0];
         if (f) { list.push({ uid: f.uid, name: f.name }); names.current.set(f.uid, f.name); }
       });
+      if (botsRef.current) BOTS.forEach((b) => { list.push(b); names.current.set(b.uid, b.name); });
       list.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
       peopleRef.current = list;
       setPeople(list);
     };
 
+    readRef.current = readPeople;
     ch.on('presence', { event: 'sync' }, readPeople)
       .on('presence', { event: 'join' }, () => { readPeople(); hostRef.current?.resend(); })
       .on('broadcast', { event: 'state' }, ({ payload }) => {
@@ -62,6 +71,8 @@ export function QnaGame() {
       void supabase?.removeChannel(ch);
     };
   }, [me, myName]);
+
+  const toggleBots = () => { botsRef.current = !botsRef.current; setBots(botsRef.current); readRef.current(); };
 
   const nm = (uid: string | null) => (uid ? `${names.current.get(uid) ?? '선생님'}T` : '');
   const hostPresent = !!pub && people.some((p) => p.uid === pub.host);
@@ -99,6 +110,9 @@ export function QnaGame() {
               <h3 className="m0 fs15">함께하는 선생님</h3>
               <span className="small muted">{people.length}명</span>
             </div>
+            {admin && (
+              <button className="btn sm grey" onClick={toggleBots}>{bots ? '가상 선생님 빼기' : '테스트용 가상 선생님 3명 넣기 (관리자)'}</button>
+            )}
             <div className="row wrap g8">
               {people.map((p) => (
                 <span key={p.uid} className={`tag${pub && p.uid === pub.host ? ' blue' : ''}`}>{p.name}T{pub && p.uid === pub.host ? ' · 진행' : ''}</span>

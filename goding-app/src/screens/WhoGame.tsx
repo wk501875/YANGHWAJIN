@@ -7,12 +7,16 @@ import { WhoHost, type Pub, type Secret } from '../lib/who';
 
 interface Who { uid: string; name: string }
 
+/** 관리자 테스트용 가상 선생님 (이 폰에만 있어요. 혼자서도 게임이 끝까지 도는지 볼 수 있게) */
+const BOTS: Who[] = [{ uid: 'test-1', name: '가상1' }, { uid: 'test-2', name: '가상2' }, { uid: 'test-3', name: '가상3' }];
+
 /** 교사 게시판 > 누구일까요? — 선생님들이 각자 폰으로 들어와 같은 판을 실시간으로 봐요. */
 export function WhoGame() {
   const { s } = useApp();
   const u = s.user!;
   const me = u.id ?? u.userid;
   const myName = u.username;
+  const admin = u.role === 'admin';
 
   const [status, setStatus] = useState<'connecting' | 'on' | 'off'>(supabase ? 'connecting' : 'off');
   const [pub, setPub] = useState<Pub | null>(null);
@@ -24,6 +28,11 @@ export function WhoGame() {
   const hostRef = useRef<WhoHost | null>(null);
   const peopleRef = useRef<Who[]>([]);
   const names = useRef(new Map<string, string>());
+  const [bots, setBots] = useState(false);
+  const botsRef = useRef(false);
+  const readRef = useRef<() => void>(() => undefined);
+  const adminRef = useRef(admin);
+  adminRef.current = admin;
 
   useEffect(() => {
     if (!supabase) return;
@@ -37,11 +46,13 @@ export function WhoGame() {
         const f = arr[0];
         if (f) { list.push({ uid: f.uid, name: f.name }); names.current.set(f.uid, f.name); }
       });
+      if (botsRef.current) BOTS.forEach((b) => { list.push(b); names.current.set(b.uid, b.name); });
       list.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
       peopleRef.current = list;
       setPeople(list);
     };
 
+    readRef.current = readPeople;
     ch.on('presence', { event: 'sync' }, readPeople)
       .on('presence', { event: 'join' }, () => { readPeople(); hostRef.current?.resend(); })
       .on('broadcast', { event: 'state' }, ({ payload }) => {
@@ -51,7 +62,7 @@ export function WhoGame() {
       })
       .on('broadcast', { event: 'secret' }, ({ payload }) => {
         const sc = payload as Secret;
-        if (sc.to === me) setSecret(sc);
+        if (sc.to === me || adminRef.current) setSecret(sc); // 관리자는 진행 확인용으로 정답을 늘 받아요
       })
       .subscribe((st) => {
         if (st === 'SUBSCRIBED') {
@@ -83,6 +94,8 @@ export function WhoGame() {
     };
   }, [holding]);
 
+  const toggleBots = () => { botsRef.current = !botsRef.current; setBots(botsRef.current); readRef.current(); };
+
   const nm = (uid: string | null) => (uid ? `${names.current.get(uid) ?? '선생님'}T` : '');
   const hostPresent = !!pub && people.some((p) => p.uid === pub.host);
   const host = hostRef.current && pub?.host === me ? hostRef.current : null;
@@ -94,13 +107,14 @@ export function WhoGame() {
       me,
       () => peopleRef.current.map((p) => p.uid),
       (p) => { setPub(p); void ch.send({ type: 'broadcast', event: 'state', payload: p }); },
-      (sc) => { if (sc.to === me) setSecret(sc); void ch.send({ type: 'broadcast', event: 'secret', payload: sc }); },
+      (sc) => { if (sc.to === me || admin) setSecret(sc); void ch.send({ type: 'broadcast', event: 'secret', payload: sc }); },
     );
     hostRef.current = h;
     h.reset();
   };
 
   const mySecret = secret && pub && pub.asker === me && secret.round === pub.round && (pub.stage === 'secret' || pub.stage === 'cards') ? secret.b : null;
+  const peek = admin && !mySecret && secret && pub && secret.round === pub.round && (pub.stage === 'secret' || pub.stage === 'cards') ? secret.b : null;
   const active = !!pub && (pub.stage === 'secret' || pub.stage === 'cards' || pub.stage === 'reveal');
   const last = pub && pub.cards.length ? pub.cards[pub.cards.length - 1] : '';
   const before = pub ? pub.cards.slice(0, -1) : [];
@@ -123,6 +137,9 @@ export function WhoGame() {
               <h3 className="m0 fs15">함께하는 선생님</h3>
               <span className="small muted">{people.length}명</span>
             </div>
+            {admin && (
+              <button className="btn sm grey" onClick={toggleBots}>{bots ? '가상 선생님 빼기' : '테스트용 가상 선생님 3명 넣기 (관리자)'}</button>
+            )}
             <div className="row wrap g8">
               {people.map((p) => (
                 <span key={p.uid} className={`tag${pub && p.uid === pub.host ? ' blue' : ''}`}>{p.name}T{pub && p.uid === pub.host ? ' · 진행' : ''}</span>
@@ -185,6 +202,7 @@ export function WhoGame() {
                   <div className="fs22 bold muted">?</div>
                 )}
               </div>
+              {peek && <div className="small muted">관리자 확인용 정답: <b>{nm(peek)}</b> (다른 선생님 폰에는 안 보여요)</div>}
               {pub.stage !== 'reveal' && pub.asker === me && <div className="small muted">폰을 가리고 누르고 있는 동안만 보여요. 이름은 말하지 않아요.</div>}
               {pub.stage === 'reveal' && <div className="small muted">{nm(pub.reveal)}이 한마디 하고, {nm(pub.asker)}이 그렇게 생각한 이유를 말해 주세요.</div>}
               {host && (

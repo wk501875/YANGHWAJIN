@@ -1,7 +1,7 @@
 // Offline support for the app shell. Hashed build assets are cached on first use (they never change);
 // the page itself is fetched fresh when online and served from cache when offline.
 // API calls (Supabase) are never cached here; Bible text is cached by the app in localStorage.
-const CACHE = 'goding-v2';
+const CACHE = 'goding-v3';
 const TOV = 'tov-v2'; // 토브성경 자료: 앱(src/api/tov.ts)이 직접 저장해요. 지우지 않게만 둬요
 
 self.addEventListener('install', (e) => {
@@ -9,7 +9,17 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== TOV).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  // 예전 버전이 있었다면(= 앱이 업데이트된 거라면) 열려 있는 화면을 한 번 새로 불러와서 새 버전이 바로 보이게 해요.
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    const updated = keys.some((k) => k.startsWith('goding-') && k !== CACHE);
+    await Promise.all(keys.filter((k) => k !== CACHE && k !== TOV).map((k) => caches.delete(k)));
+    await self.clients.claim();
+    if (updated) {
+      const list = await self.clients.matchAll({ type: 'window' });
+      for (const c of list) { try { await c.navigate(c.url); } catch { /* 이동할 수 없는 창은 그대로 둬요 */ } }
+    }
+  })());
 });
 
 self.addEventListener('fetch', (e) => {

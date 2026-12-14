@@ -13,51 +13,73 @@ export async function copyText(text: string): Promise<boolean> {
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const lines: string[] = [];
   let line = '';
-  for (const ch of text) {
-    const test = line + ch;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = ch.trimStart();
-    } else line = test;
+  const fits = (t: string) => ctx.measureText(t).width <= maxWidth;
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const test = line ? `${line} ${word}` : word;
+    if (fits(test)) { line = test; continue; }
+    if (line) lines.push(line);
+    line = '';
+    // 한 단어가 한 줄보다 길 때만 글자 단위로 나눠요.
+    for (const ch of word) { if (!fits(line + ch) && line) { lines.push(line); line = ''; } line += ch; }
   }
   if (line) lines.push(line);
   return lines;
 }
 
-export async function verseCard(text: string, ref: string, footer: string): Promise<Blob> {
-  const W = 1080, H = 1350;
+export type CardVerse = { n: number | string; text: string };
+
+/** 말씀 카드 (1080×1350): 파란 바탕에 흰 글씨, 절마다 번호를 붙이고 사이를 띄워요. 맨 위 교회 이름, 맨 아래 짧은 줄과 성경 위치. */
+export async function verseCard(verses: CardVerse[], ref: string, header: string): Promise<Blob> {
+  const W = 1080, X = 110, TOP = 250, FOOT = 240, MAXW = W - X * 2; // FOOT: 본문 아래 줄·성경 위치 자리
+  await document.fonts?.load?.('500 52px "Pretendard Variable"').catch(() => undefined);
+  const font = (w: number, px: number) => `${w} ${px}px "Pretendard Variable", Pretendard, sans-serif`;
+  const m = document.createElement('canvas').getContext('2d')!;
+
+  // 1080×1350에 들어갈 때까지 글씨를 줄여요 (34px까지). 그래도 길면 그림을 세로로 늘려요. 절 사이는 줄 간격의 절반만큼 더 띄워요.
+  let size = 56, blocks: string[][] = [], lh = 0, gap = 0, textH = 0;
+  for (; size >= 34; size -= 2) {
+    m.font = font(500, size);
+    blocks = verses.map((v) => wrap(m, `${v.n} ${v.text.trim()}`, MAXW));
+    lh = Math.round(size * 1.6); gap = Math.round(lh * 0.5);
+    textH = blocks.reduce((a, b) => a + b.length * lh, 0) + gap * (blocks.length - 1);
+    if (textH <= 1350 - TOP - FOOT - 60) break;
+  }
+  if (size < 34) size = 34;
+  const H = Math.max(1350, TOP + textH + 60 + FOOT);
+
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#f2f4f6';
+  ctx.fillStyle = '#1f4a93';
   ctx.fillRect(0, 0, W, H);
+
+  ctx.font = font(600, 34);
+  ctx.fillStyle = 'rgba(255,255,255,.72)';
+  ctx.fillText(header, X, 140);
+
+  // 짧으면 본문 칸 가운데쯤에 와요.
+  const room = H - TOP - FOOT - 60;
+  let y = TOP + Math.max(0, Math.round((room - textH) / 3)) + Math.round(size * 0.85);
+  ctx.font = font(500, size);
   ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.roundRect(60, 60, W - 120, H - 120, 56);
-  ctx.fill();
-  // Longer passages get smaller type so they always fit the card.
-  const size = text.length <= 110 ? 60 : text.length <= 220 ? 50 : text.length <= 380 ? 42 : text.length <= 560 ? 35 : 30;
-  await document.fonts?.load?.(`600 ${size}px "Pretendard Variable"`).catch(() => undefined);
-  ctx.fillStyle = '#191f28';
-  ctx.font = `600 ${size}px "Pretendard Variable", Pretendard, sans-serif`;
-  const lines = wrap(ctx, text, W - 240);
-  const lh = Math.round(size * 1.75);
-  let y = H / 2 - (lines.length * lh) / 2 + 40;
-  for (const l of lines) { ctx.fillText(l, 120, y); y += lh; }
-  ctx.font = '700 40px "Pretendard Variable", Pretendard, sans-serif';
-  ctx.fillStyle = '#1d5fd6';
-  ctx.fillText(ref, 120, y + 40);
-  ctx.font = '500 32px "Pretendard Variable", Pretendard, sans-serif';
-  ctx.fillStyle = '#8b95a1';
-  ctx.fillText(footer, 120, H - 130);
+  for (const b of blocks) {
+    for (const l of b) { ctx.fillText(l, X, y); y += lh; }
+    y += gap;
+  }
+
+  ctx.fillStyle = '#c9d84f';
+  ctx.fillRect(X, H - 182, 64, 6);
+  ctx.font = font(700, 44);
+  ctx.fillStyle = '#f7d6ea';
+  ctx.fillText(ref, X, H - 102);
   return new Promise((res) => c.toBlob((b) => res(b!), 'image/png'));
 }
 
 /** Returns 'shared' | 'copied' | 'failed'. */
-export async function shareVerse(text: string, ref: string): Promise<'shared' | 'copied' | 'failed'> {
-  const full = `${text}\n(${ref})`;
+export async function shareVerse(verses: CardVerse[], ref: string): Promise<'shared' | 'copied' | 'failed'> {
+  const full = `${verses.length > 1 ? verses.map((v) => `${v.n} ${v.text}`).join('\n') : verses[0]?.text ?? ''}\n(${ref})`;
   try {
-    const blob = await verseCard(text, ref, '일산교회 고등부 · 맥체인 성경읽기');
+    const blob = await verseCard(verses, ref, '일산교회 고등부');
     const file = new File([blob], 'verse.png', { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], text: full });

@@ -6,6 +6,7 @@ import type { AnonPrayer, BoardKind, ClassGroup, ClassScore, NameCandidate, Pers
 import * as mock from './mock';
 import { GOAL_BONUS_HOURS, STUDY_DAY_MIN_SEC } from '../lib/scoring';
 import { callFunction, supabase } from './supabase';
+import { isMine, MAC_DAYS, monthKey, normalizeDuty, type DutyData } from '../lib/duty';
 
 const db = () => supabase!;
 
@@ -883,4 +884,44 @@ export async function listRoster(): Promise<RosterRow[]> {
   if (!supabase) return mock.STUDENTS.map((s) => ({ name: s.who.name, sex: '형제', classId: s.who.classId, kind: 'student' as const }));
   const rows = check(await db().from('roster').select('name, sex, class_id, kind').order('name'), '분반 명단') as Array<{ name: string; sex: string; class_id: string | null; kind: RosterRow['kind'] }>;
   return rows.map((r) => ({ name: r.name, sex: r.sex, classId: r.class_id, kind: r.kind }));
+}
+
+
+// ---- 학생 임원 당번표 (매달 교사가 입력, 임원·교사만 볼 수 있음)
+const mockDuty = new Map<string, DutyData>();
+
+export async function getDuty(month: string): Promise<DutyData | null> {
+  if (!supabase) return mockDuty.get(month) ?? null;
+  const row = check(await db().from('duty_boards').select('data').eq('month', month).maybeSingle(), '당번표') as { data: unknown } | null;
+  return row ? normalizeDuty(row.data) : null;
+}
+
+export async function saveDuty(month: string, d: DutyData): Promise<void> {
+  if (!supabase) { mockDuty.set(month, d); return; }
+  check(await db().from('duty_boards').upsert({ month, data: d, updated_at: new Date().toISOString() }), '당번표 저장');
+}
+
+/** 이번 주(월~주일) 중 오늘 이후에 내 이름이 들어간 당번 */
+export async function myDuties(name: string): Promise<Array<{ when: string; what: string }>> {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const mon = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
+  const dates = Array.from({ length: 7 }, (_, i) => new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i));
+  const months = [...new Set(dates.map(monthKey))];
+  const boards = new Map<string, DutyData | null>();
+  await Promise.all(months.map(async (m) => { boards.set(m, await getDuty(m)); }));
+  const out: Array<{ when: string; what: string }> = [];
+  for (const d of dates) {
+    if (d < today) continue;
+    const b = boards.get(monthKey(d));
+    if (!b) continue;
+    const label = `${d.getMonth() + 1}/${d.getDate()}`;
+    if (d.getDay() === 0) {
+      b.sunday.filter((r) => isMine(r.names, name)).forEach((r) => out.push({ when: `${label} (주일)`, what: r.role }));
+    } else {
+      const day = MAC_DAYS[d.getDay() - 1];
+      if (b.mac.some((m) => m.day === day && isMine(m.names, name))) out.push({ when: `${label} (${day})`, what: '맥체인 당번' });
+    }
+  }
+  return out;
 }

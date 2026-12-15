@@ -29,6 +29,7 @@ export function Home() {
   const { data: unread } = useRemote(data.unreadCount, 0);
   const { data: awards } = useRemote(data.recentAwards, []);
   const { data: notices } = useRemote(() => data.live() ? data.listPosts('notice', personOf(u).userid) : Promise.resolve([]), []);
+  const { data: duties } = useRemote(() => (u.role === 'officer' && data.live() ? data.myDuties(u.username) : Promise.resolve([])), [], [u.username, u.role]);
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
   const myClass = scores.find((c) => c.classId === u.classId);
   const ranked = kind === 'word'
@@ -92,6 +93,14 @@ export function Home() {
           <span className="tiny muted">{s.study.runningSince ? <b className="blue">공부 중</b> : '타이머 열기 ›'}</span>
         </Link>
       </div>
+
+      {duties.length > 0 && (
+        <Link to="/more/officer" className="card tight stack g6 nodeco inherit">
+          <span className="small muted">이번 주 내 당번</span>
+          {duties.map((d) => <div key={d.when + d.what} className="row between"><span className="semi">{d.what}</span><span className="small muted num">{d.when}</span></div>)}
+          <span className="tiny blue bold">당번표 보기 ›</span>
+        </Link>
+      )}
 
       <InstallCard />
 

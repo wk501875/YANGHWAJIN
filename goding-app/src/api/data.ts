@@ -884,3 +884,26 @@ export async function listRoster(): Promise<RosterRow[]> {
   const rows = check(await db().from('roster').select('name, sex, class_id, kind').order('name'), '분반 명단') as Array<{ name: string; sex: string; class_id: string | null; kind: RosterRow['kind'] }>;
   return rows.map((r) => ({ name: r.name, sex: r.sex, classId: r.class_id, kind: r.kind }));
 }
+
+// ---------------------------------------------------------------- 임원 당번표
+
+export type DutyRow = { label: string; who: string };
+export interface OfficerDuties { month: string; sunday: DutyRow[]; mcheyne: DutyRow[] }
+const MOCK_DUTIES: Record<string, OfficerDuties> = {};
+
+/** The duty table for a month (YYYY-MM), or null when none was made yet. */
+export async function officerDuties(month: string): Promise<OfficerDuties | null> {
+  if (!supabase) return MOCK_DUTIES[month] ? structuredClone(MOCK_DUTIES[month]) : null;
+  const r = check(await db().from('officer_duties').select('month, sunday, mcheyne').eq('month', month).maybeSingle(), '당번표') as
+    { month: string; sunday: Array<{ role: string; who: string }>; mcheyne: Array<{ day: string; who: string }> } | null;
+  if (!r) return null;
+  return { month: r.month, sunday: r.sunday.map((x) => ({ label: x.role, who: x.who })), mcheyne: r.mcheyne.map((x) => ({ label: x.day, who: x.who })) };
+}
+export async function saveOfficerDuties(d: OfficerDuties) {
+  if (!supabase) { MOCK_DUTIES[d.month] = structuredClone(d); return; }
+  const me = await uid();
+  check(await db().from('officer_duties').upsert({
+    month: d.month, updated_by: me, updated_at: new Date().toISOString(),
+    sunday: d.sunday.map((x) => ({ role: x.label, who: x.who })), mcheyne: d.mcheyne.map((x) => ({ day: x.label, who: x.who })),
+  }), '당번표 저장');
+}

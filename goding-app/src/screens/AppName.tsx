@@ -11,6 +11,7 @@ export function AppName() {
   const [name, setName] = useState('');
   const [why, setWhy] = useState('');
   const mine = list.data.names.filter((n) => n.mine).length;
+  const teacher = s.user!.role === 'teacher' || s.user!.role === 'admin';
   const total = list.data.names.reduce((n, x) => n + x.votes, 0);
   const run = (p: Promise<unknown>, ok?: string) => p.then(() => { if (ok) toast(ok); list.reload(); }).catch((e) => toast(e.message));
 
@@ -30,7 +31,7 @@ export function AppName() {
         </section>
       ) : <div className="card small muted">후보 2개를 모두 냈어요. 마음에 드는 후보에 투표해 주세요.</div>}
 
-      <div className="section-title">지금까지 나온 후보 <small>1인 1표</small></div>
+      <div className="section-title">지금까지 나온 후보 <small>1인 1표{teacher ? ' · 투표 수는 선생님만 보여요' : ''}</small></div>
       <section className="card stack">
         {list.data.names.length === 0 && <span className="small muted">아직 후보가 없어요.</span>}
         {list.data.names.map((x) => {
@@ -41,7 +42,7 @@ export function AppName() {
                 <div><div className="bold fs18">{x.name}</div><div className="small muted">{x.why}</div></div>
                 <button className={`btn sm ${voted ? '' : 'soft'}`} onClick={() => run(data.vote(voted ? null : x.id))}>{voted ? '투표함' : '투표'}</button>
               </div>
-              <div className="row"><div className="bar f1"><i style={{ width: `${total ? (x.votes / total) * 100 : 0}%` }} /></div><span className="small num w40 right">{x.votes}표</span></div>
+              {teacher && <div className="row"><div className="bar f1"><i style={{ width: `${total ? (x.votes / total) * 100 : 0}%` }} /></div><span className="small num w40 right">{x.votes}표</span></div>}
               <NameTag p={x.by} size={24} />
             </div>
           );

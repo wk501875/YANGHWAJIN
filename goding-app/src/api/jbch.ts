@@ -27,15 +27,21 @@ export async function login(userid: string, password: string): Promise<string> {
   return 'supabase';
 }
 
+/** 내가 직접 로그아웃하는 중인지 (그때는 "로그인이 풀렸어요" 안내를 띄우지 않아요). */
+export let loggingOut = false;
 export async function logout(): Promise<void> {
-  await supabase?.auth.signOut();
+  loggingOut = true;
+  try { await supabase?.auth.signOut(); } finally { loggingOut = false; }
 }
 
 /** My profile (filled by the login function from 깨사모 회원정보). */
 export async function getMe(hash: string): Promise<Member & { role?: string; class_id?: string | null; approved?: boolean; title?: string | null; signup_kind?: 'student' | 'teacher' | null }> {
   if (!supabase) return mock.me(hash);
+  // 폰에 저장된 로그인 세션이 없으면(갱신 실패 등) 서버에 물어볼 것도 없이 다시 로그인해야 해요
+  const { data: sd } = await supabase.auth.getSession();
+  if (!sd.session) throw new SessionExpired('로그인이 풀렸어요. 다시 로그인해 주세요.');
   const { data: u, error: ue } = await supabase.auth.getUser();
-  if (ue?.status === 401 || ue?.status === 403 || (!ue && !u.user)) throw new SessionExpired('다시 로그인해 주세요.');
+  if (ue?.status === 401 || ue?.status === 403 || ue?.name === 'AuthSessionMissingError' || (!ue && !u.user)) throw new SessionExpired('로그인이 풀렸어요. 다시 로그인해 주세요.');
   if (ue) throw new Error('서버에 연결하지 못했어요.');
   const { data, error } = await supabase.from('profiles').select('*').eq('id', u.user!.id).single();
   if (error?.code === 'PGRST116') throw new SessionExpired('회원 정보가 없어요. 다시 로그인해 주세요.');

@@ -37,7 +37,9 @@ async function uid(): Promise<string> {
   return data.session.user.id;
 }
 
-function check<T>(r: { data: T | null; error: { message: string } | null }, what: string): T {
+function check<T>(r: { data: T | null; error: { message: string; code?: string } | null }, what: string): T {
+  // 로그인 세션 없이 요청이 가면 서버가 "permission denied"로 막아요. 알아들을 수 있게 바꿔요.
+  if (r.error && /permission denied for (table|view|function|sequence)/i.test(r.error.message)) throw new Error('로그인이 풀렸어요. 앱을 닫았다 열거나 다시 로그인해 주세요.');
   if (r.error) throw new Error(`${what}: ${r.error.message}`);
   return r.data as T;
 }
@@ -950,10 +952,12 @@ export async function saveOfficerDuties(d: OfficerDuties) {
 export interface TeacherTodo { signups: number; gyoje: number; anon: number; inactive: Person[] }
 /** 홈의 "선생님 할 일" 카드: 관리자 홈의 숫자들을 한 번에. 하나가 실패해도 나머지는 보여 줘요. */
 export async function teacherTodo(): Promise<TeacherTodo> {
-  const safe = <T,>(p: Promise<T>, d: T) => p.catch(() => d);
+  let failed = 0;
+  const safe = <T,>(p: Promise<T>, d: T) => p.catch(() => { failed++; return d; });
   const [members, gyoje, anon, inactive] = await Promise.all([
     safe(listMembers(), [] as MemberRow[]), safe(pendingGyoje(), [] as BoardPost[]), safe(listAnon(), [] as AnonPrayer[]), safe(inactiveThisWeek(), [] as Person[]),
   ]);
+  if (failed === 4) throw new Error('선생님 할 일을 불러오지 못했어요');
   return {
     signups: members.filter((m) => !m.approved && (m.classId || m.signupKind)).length,
     gyoje: gyoje.filter((g) => g.gyoje?.status === 'pending').length,

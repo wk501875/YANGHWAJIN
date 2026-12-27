@@ -8,7 +8,8 @@ export function Login() {
   const [id, setId] = useState('');
   const [pw, setPw] = useState('');
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
+  // 로그인이 풀려서 이 화면에 왔으면 한 번 알려 줘요
+  const [err, setErr] = useState(() => { try { const m = sessionStorage.getItem('login:notice') ?? ''; sessionStorage.removeItem('login:notice'); return m; } catch { return ''; } });
 
   async function submit(e: FormEvent) {
     e.preventDefault();

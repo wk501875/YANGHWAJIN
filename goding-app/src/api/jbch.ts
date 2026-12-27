@@ -31,6 +31,12 @@ export async function login(userid: string, password: string): Promise<string> {
 export let loggingOut = false;
 export async function logout(): Promise<void> {
   loggingOut = true;
+  // 로그아웃한 폰으로는 내 알림이 더 오지 않게 (친구 폰에서 잠깐 로그인한 경우 등)
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const sub = await reg?.pushManager?.getSubscription();
+    if (sub) { await supabase?.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+  } catch { /* 알림이 없거나 못 지워도 로그아웃은 해요 */ }
   try { await supabase?.auth.signOut(); } finally { loggingOut = false; }
 }
 

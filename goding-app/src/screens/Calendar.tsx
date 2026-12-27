@@ -66,7 +66,7 @@ export function Calendar() {
           );
         })}
       </section>
-      <p className="tiny muted hint">고등부 일정은 선생님이 등록하고, 교회 일정은 일산교회 홈페이지(중고등부·교회 전체), 선교회 일정은 일산교회에서 열리는 집회를 보여 줘요.</p>
+      <p className="tiny muted hint">고등부 일정은 선생님이 등록해요. 교회 일정은 일산교회 홈페이지(중고등부·교회 전체)에서, 선교회 일정은 일산교회에서 열리는 집회만 가져와요.</p>
     </main>
   );
 }

@@ -146,7 +146,7 @@ export function Admin() {
             </div>
           </div>
         ))}
-        <span className="tiny muted">승인하면 기도부탁이 기도제목 탭에 올라가고, 깨사모 중고등부 게시판에 쓴 사람 이름으로 올라가요.</span>
+        <span className="tiny muted">승인하면 교제록은 쓴 사람 이름으로 깨사모 중고등부 게시판에, 기도부탁은 기도제목 탭에 올라가요.</span>
       </section>
 
       {/* 이번 주 한 번도 안 읽은 학생 */}

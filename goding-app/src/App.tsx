@@ -155,7 +155,7 @@ function useStudyGuard() {
       const run = runningSince ? blockStart + (Date.now() - runningSince) / 1000 : 0;
       if (runningSince && run >= STUDY_BLOCK_SEC) {
         completeBlock();
-        toast('3시간 연속 공부 완료! 성경을 읽고 쉬는 시간을 가져요');
+        toast('3시간 연속 공부 완료! 성경을 읽고 쉬어요');
       } else if (runningSince && Math.floor(run / STUDY_BREAK_SEC) > (st.current.suggested ?? 0)) {
         markSuggested(Math.floor(run / STUDY_BREAK_SEC));
         toast('1시간 넘게 공부했어요. 쉬는 시간에 성경 한 장 어때요?');

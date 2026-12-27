@@ -92,10 +92,38 @@ export function Reader() {
   const fromBooks = (loc.state as { from?: string } | null)?.from === 'books';
   useEffect(() => { if (free && fromBooks) saveLast(fb, fch); }, [free, fromBooks, fb, fch]);
 
-  // 검색에서 고른 절로 스크롤
+  // 검색에서 고른 절로 스크롤. 아니면 이 장을 읽다 멈춘 곳으로 돌아가요.
+  const posKey = free ? `pos:${fb}:${fch}` : `pos:${day}:${i}`;
   useEffect(() => {
-    if (verses && target) document.getElementById(`v-${target}`)?.scrollIntoView({ block: 'center' });
+    if (!verses) return;
+    if (target) { document.getElementById(`v-${target}`)?.scrollIntoView({ block: 'center' }); return; }
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(posKey); } catch { /* 저장 안 됨 */ }
+    const el = saved && verses.some((v) => v.code === saved) && verses[0].code !== saved ? document.getElementById(`v-${saved}`) : null;
+    if (el) { el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -72); toast('읽던 곳으로 왔어요'); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [verses, target]);
+  // 스크롤할 때 화면 맨 위에 보이는 절을 기억해요 (다른 장 30개까지만)
+  useEffect(() => {
+    if (!verses?.length) return;
+    let t = 0;
+    const onScroll = () => {
+      window.clearTimeout(t);
+      t = window.setTimeout(() => {
+        const top = verses.find((v) => (document.getElementById(`v-${v.code}`)?.getBoundingClientRect().bottom ?? 0) > 80);
+        try {
+          if (!top || top.code === verses[0].code) localStorage.removeItem(posKey);
+          else {
+            localStorage.setItem(posKey, top.code);
+            const keys = Object.keys(localStorage).filter((k) => k.startsWith('pos:'));
+            if (keys.length > 30) keys.slice(0, keys.length - 30).forEach((k) => localStorage.removeItem(k));
+          }
+        } catch { /* 저장 안 됨 */ }
+      }, 400);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); window.clearTimeout(t); };
+  }, [verses, posKey]);
 
   // 설교: 최근 것부터 (여러 장이면 장 순서대로 모아서)
   const sermons = useMemo(() => Object.values(notes).flatMap((n) => [...(n.sermons ?? [])].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))), [notes]);
@@ -142,6 +170,7 @@ export function Reader() {
   function finish() {
     if (future) return;
     markRead(i, day);
+    try { localStorage.removeItem(posKey); } catch { /* 저장 안 됨 */ }
     if (breakRead) { takeBreakBible(); toast('쉬는 시간 끝 · 공부 탭에서 "이어 하기"를 눌러요'); nav('/study', { replace: true }); return; }
     // 다음 순서의 안 읽은 장으로 (4장 뒤엔 1장부터 다시 찾아요)
     const order = [1, 2, 3].map((d) => (i + d) % 4);
@@ -153,7 +182,7 @@ export function Reader() {
 
   return (
     <main className="page reader">
-      <div className="topbar items-center">
+      <div className="topbar items-center reader-top">
         <button className="circle-btn" onClick={guard(leave)} aria-label="읽기 목록으로"><Icon name="back" /></button>
         <div className="center">
           <div className="eyebrow">{free ? '성경' : `${isToday ? '오늘' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`} 맥체인 ${i + 1} / 4`}</div>

@@ -476,3 +476,7 @@ body:has(.sheet) { overflow: hidden; }
 .scrim { overscroll-behavior: contain; }
 @media (max-width: 340px) { .chips .chip { padding-left: 12px; padding-right: 12px; } }
 .card.contest-card { padding: 16px 20px; gap: 12px; }
+/* 긴 장을 읽어도 장 이름과 글자 크기가 위에 남아 있게 */
+.reader-top { position: sticky; top: 0; z-index: 15; background: var(--bg); margin: 0 -16px; padding: calc(env(safe-area-inset-top, 0px) + 4px) 22px 6px; }
+.fade-in { animation: fade .25s var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } }

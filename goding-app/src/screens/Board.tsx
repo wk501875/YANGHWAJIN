@@ -87,7 +87,7 @@ function PostCard({ post, staff, reload, readInfo }: { post: BoardPost; staff: b
 
       <div className="row g8 wrap">
         <button className="react" aria-pressed={post.reacted} onClick={() => act(data.toggleReaction(post.id, !post.reacted))}>
-          <Icon name={post.kind === 'prayer' ? 'pray' : 'heart'} /> {post.kind === 'prayer' ? '기도할게요' : post.kind === 'notice' ? '아멘' : '좋아요'} {post.likes}
+          <Icon name={post.kind === 'notice' || post.kind === 'prayer' ? 'pray' : 'heart'} /> {post.kind === 'prayer' ? '기도할게요' : post.kind === 'notice' ? '아멘' : '좋아요'} {post.likes}
         </button>
         {post.kind !== 'notice' && <button className="react" onClick={() => setOpen((o) => !o)}><Icon name="comment" /> 댓글 {post.comments.length}</button>}
         {post.prayer?.answered && <span className="tag green">응답됐어요</span>}
@@ -176,6 +176,7 @@ export function Board() {
   const [prayer, setPrayer, clearPrayer] = useDraft('board:prayer');
   const [anon, setAnon] = useState(false);
   const [praying, setPraying] = useState(false);
+  const [classOnly, setClassOnly] = useState(true);
   const [replies, setReplies] = useState<Record<string, string>>({});
   const posts = useRemote(() => data.listPosts(tab, me.userid), [], [tab]);
   const anonList = useRemote(() => (tab === 'prayer' ? data.listAnon() : Promise.resolve([])), [], [tab]);
@@ -196,6 +197,7 @@ export function Board() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
   const myAnon = anonList.data.filter((a) => a.by.userid === me.userid);
+  const shown = tab === 'class' && classOnly && u.classId ? posts.data.filter((p) => p.by.classId === u.classId) : posts.data;
 
   return (
     <main className="page">
@@ -259,8 +261,14 @@ export function Board() {
       )}
 
       {posts.error && <div className="card small danger">{posts.error}</div>}
-      {!posts.loading && posts.data.length === 0 && !posts.error && <div className="empty">아직 글이 없어요.</div>}
-      {posts.data.map((p) => <PostCard key={p.id} post={p} staff={staff} reload={posts.reload} readInfo={readInfo.data[p.id]} />)}
+      {tab === 'class' && u.classId && (
+        <div className="seg" role="group" aria-label="분반 활동 보기">
+          <button aria-pressed={classOnly} onClick={() => setClassOnly(true)}>우리 반</button>
+          <button aria-pressed={!classOnly} onClick={() => setClassOnly(false)}>전체</button>
+        </div>
+      )}
+      {!posts.loading && shown.length === 0 && !posts.error && <div className="empty">{tab === 'class' && classOnly && u.classId ? '우리 반 활동 글이 아직 없어요.' : '아직 글이 없어요.'}</div>}
+      {shown.map((p) => <PostCard key={p.id} post={p} staff={staff} reload={posts.reload} readInfo={readInfo.data[p.id]} />)}
     </main>
   );
 }

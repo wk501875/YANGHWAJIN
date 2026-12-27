@@ -74,8 +74,8 @@ export async function verseCard(verses: CardVerse[], ref: string, footer: string
   return new Promise((res) => c.toBlob((b) => res(b!), 'image/png'));
 }
 
-/** Returns 'shared' | 'copied' | 'failed'. */
-export async function shareVerse(verses: CardVerse[], ref: string): Promise<'shared' | 'copied' | 'failed'> {
+/** Returns 'shared' | 'copied' | 'failed' | 'cancelled' (the person closed the share sheet). */
+export async function shareVerse(verses: CardVerse[], ref: string): Promise<'shared' | 'copied' | 'failed' | 'cancelled'> {
   const full = `${verses.length > 1 ? verses.map((v) => `${v.n} ${v.text}`).join('\n') : verses[0]?.text ?? ''}\n(${ref})`;
   try {
     const blob = await verseCard(verses, ref, '일산교회 고등부 · 맥체인 성경읽기');
@@ -89,7 +89,7 @@ export async function shareVerse(verses: CardVerse[], ref: string): Promise<'sha
       return 'shared';
     }
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') return 'failed';
+    if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
   }
   return (await copyText(full)) ? 'copied' : 'failed';
 }
@@ -104,12 +104,12 @@ export function rangeMessage(refs: string[], day: Date): string {
 }
 
 /** Opens the phone's share sheet (pick 카카오톡 and the room); falls back to copying the text. */
-export async function shareRange(refs: string[], day: Date): Promise<'shared' | 'copied' | 'failed'> {
+export async function shareRange(refs: string[], day: Date): Promise<'shared' | 'copied' | 'failed' | 'cancelled'> {
   const text = rangeMessage(refs, day);
   try {
     if (navigator.share) { await navigator.share({ text }); return 'shared'; }
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') return 'failed';
+    if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
   }
   return (await copyText(text)) ? 'copied' : 'failed';
 }

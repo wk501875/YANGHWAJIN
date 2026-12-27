@@ -10,6 +10,7 @@ import { setClassList } from '../components/ui';
 import { dateKey } from '../lib/mccheyne';
 
 export const STUDY_BREAK_SEC = 60 * 60; // 1시간마다 쉬는 시간을 권해요 (타이머는 멈추지 않아요)
+export const STUDY_REST_RESET_SEC = 30 * 60; // 이만큼 쉬고 다시 시작하면 연속 시간을 새로 세요
 export const STUDY_BLOCK_SEC = 3 * 60 * 60; // 한 번에 이어서 세는 최대 시간. 화면이 꺼진 채 방치돼도 이 이상은 세지 않아요
 export const STUDY_DAILY_CAP_SEC = 12 * 60 * 60;
 
@@ -24,7 +25,7 @@ interface State {
   streakBase: number; // days before the first local record
   sharedOn: Record<string, true>;
   highlights: Record<string, 'yellow' | 'mint' | 'blue'>;
-  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number; resumePending?: boolean; breakDue?: boolean; breaksToday?: number; goalSec?: number; goalToastDay?: string; suggested?: number; focus?: boolean; awayAt?: number };
+  study: { todayKey: string; todaySec: number; runningSince: number | null; blockStart: number; breaks: number; totalHours: number; resumePending?: boolean; breakDue?: boolean; breaksToday?: number; goalSec?: number; goalToastDay?: string; suggested?: number; focus?: boolean; awayAt?: number; pausedAt?: number };
   exams: Array<{ start: string; end: string }>;
 }
 
@@ -48,7 +49,8 @@ export function rolledStudy(st: State['study'], now: number): State['study'] {
   const key = kstKey(now);
   if (st.todayKey === key) return st;
   const next = { ...st, todayKey: key, todaySec: 0, breaksToday: 0 };
-  if (!st.runningSince) return next;
+  // 타이머가 꺼진 채 날이 바뀌면 "연속" 시간과 쉬는 시간 대기도 새로 시작해요
+  if (!st.runningSince) return { ...next, blockStart: 0, breakDue: false, resumePending: false };
   const mid = startOfDay(now);
   const prevAdd = Math.min(Math.max(0, mid - st.runningSince) / 1000, Math.max(0, STUDY_BLOCK_SEC - st.blockStart));
   // Saving is idempotent (the queue keeps the latest value per day), so running inside a state updater is safe.
@@ -132,7 +134,7 @@ function useStoreValue() {
   const toast = useCallback((m: string) => {
     setToastMsg(m);
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToastMsg(null), 2400);
+    toastTimer.current = window.setTimeout(() => setToastMsg(null), 3500);
   }, []);
 
   const update = useCallback((f: (p: State) => Partial<State>) => setS((p) => ({ ...p, ...f(p) })), []);
@@ -152,6 +154,7 @@ function useStoreValue() {
     },
 
     markRead(idx: number, day?: string) {
+      if ((day ?? today()) > today()) return; // 아직 안 온 날은 표시하지 않아요
       update((p) => {
         const k = day ?? today();
         const done = new Set(p.readDone[k] ?? []);
@@ -183,7 +186,15 @@ function useStoreValue() {
     },
 
     /** Not while a break is due: the Bible button after each hour is what lets the next hour begin. */
-    startStudy() { update((p) => (p.study.breakDue ? {} : { study: { ...p.study, runningSince: Date.now(), resumePending: false, blockStart: p.study.blockStart || 0 } })); },
+    startStudy() {
+      update((p) => {
+        const st = rolledStudy(p.study, Date.now());
+        if (st.breakDue) return st === p.study ? {} : { study: st };
+        // 30분 넘게 쉬었다가 다시 시작하면 "연속" 시간은 0부터 세요
+        const rested = st.pausedAt !== undefined && Date.now() - st.pausedAt >= STUDY_REST_RESET_SEC * 1000;
+        return { study: { ...st, runningSince: Date.now(), resumePending: false, pausedAt: undefined, blockStart: rested ? 0 : st.blockStart || 0 } };
+      });
+    },
     /** Stop the timer. Time counts up to `at` (default now) but never past the end of the current hour,
      * so a phone left running while the screen is off is credited for at most the rest of that hour. */
     pauseStudy(at?: number, away?: boolean) {
@@ -194,7 +205,7 @@ function useStoreValue() {
         const add = Math.min((end - st.runningSince) / 1000, Math.max(0, STUDY_BLOCK_SEC - st.blockStart));
         const todaySec = Math.min(STUDY_DAILY_CAP_SEC, st.todaySec + add);
         const counted = todaySec - st.todaySec;
-        return { study: { ...st, runningSince: null, todaySec, blockStart: st.blockStart + add, totalHours: addHours(st.totalHours, counted), awayAt: away ? end : undefined } };
+        return { study: { ...st, runningSince: null, todaySec, blockStart: st.blockStart + add, totalHours: addHours(st.totalHours, counted), awayAt: away ? end : undefined, pausedAt: end } };
       });
     },
     /** 집중 모드: 공부 중에 다른 앱으로 가면 화면이 꺼지지 않게 잡아 두던 것을 놓고, 떠난 순간까지만 세요. */
@@ -224,7 +235,7 @@ function useStoreValue() {
     setStudyGoal(sec: number) {
       update((p) => {
         const st = rolledStudy(p.study, Date.now());
-        if (st.todaySec > 0 && st.goalSec && sec < st.goalSec) return st === p.study ? {} : { study: st };
+        if (studySecAt(st, Date.now()) > 0 && st.goalSec && sec < st.goalSec) return st === p.study ? {} : { study: st };
         return { study: { ...st, goalSec: sec } };
       });
     },

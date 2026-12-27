@@ -448,6 +448,25 @@ export async function submitGyoje(g: { date: string; word: string; body: string;
     gyoje_date: g.date, gyoje_word: g.word, gyoje_attendees: g.attendees, gyoje_attendee_names: g.attendeeNames ?? null, gyoje_prayers: g.prayers.filter((p) => p.text.trim()), gyoje_status: 'pending',
   }), '교제록 제출');
 }
+/** 수정 요청된 내 교제록을 다시 고칠 때 쓰는 원래 값. */
+export interface GyojeDraft { date: string; word: string; body: string; attendeeNames: string[]; prayers: Array<{ name: string; text: string }>; photos: string[] }
+export async function getGyojeDraft(id: string): Promise<GyojeDraft | null> {
+  if (!supabase) { const g = M.gyoje.find((x) => x.id === id); return g?.gyoje ? { date: g.gyoje.date, word: g.gyoje.word, body: g.body, attendeeNames: [], prayers: [], photos: [] } : null; }
+  const { data: r } = await db().from('posts').select('gyoje_date, gyoje_word, body, gyoje_attendee_names, gyoje_prayers, photos').eq('id', id).maybeSingle();
+  if (!r) return null;
+  const x = r as { gyoje_date: string; gyoje_word: string | null; body: string; gyoje_attendee_names: string[] | null; gyoje_prayers: Array<{ name: string; text: string }> | null; photos: string[] | null };
+  return { date: x.gyoje_date, word: x.gyoje_word ?? '', body: x.body, attendeeNames: x.gyoje_attendee_names ?? [], prayers: x.gyoje_prayers ?? [], photos: x.photos ?? [] };
+}
+/** 고친 교제록을 다시 "승인 대기"로 보내요 (원래 사진은 그대로, 새 사진은 뒤에 붙여요). */
+export async function resubmitGyoje(id: string, g: { date: string; word: string; body: string; attendees: string[]; attendeeNames?: string[]; prayers: Array<{ name: string; text: string }>; photos: File[]; keep: string[] }) {
+  if (!supabase) { const p = M.gyoje.find((x) => x.id === id); if (p?.gyoje) { p.body = g.body; p.gyoje = { ...p.gyoje, date: g.date, word: g.word, status: 'pending' }; } return; }
+  const me = await uid();
+  const paths = await uploadPhotos(me, g.photos);
+  check(await db().from('posts').update({
+    title: `${g.date.slice(5).replace('-', '/')} 토요교제`, body: g.body, photos: [...g.keep, ...paths].slice(0, 10),
+    gyoje_date: g.date, gyoje_word: g.word, gyoje_attendees: g.attendees, gyoje_attendee_names: g.attendeeNames ?? null, gyoje_prayers: g.prayers.filter((p) => p.text.trim()), gyoje_status: 'pending', gyoje_note: null,
+  }).eq('id', id), '교제록 다시 보내기');
+}
 export async function pendingGyoje(): Promise<BoardPost[]> {
   if (!supabase) return M.gyoje.filter((g) => g.gyoje?.status !== 'approved').map((g) => ({ ...g, mine: false, reacted: false, photoUrls: [] }));
   const me = await uid();

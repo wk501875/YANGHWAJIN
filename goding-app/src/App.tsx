@@ -3,6 +3,8 @@ import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } 
 import { useTabNav } from './lib/nav';
 import type { Role } from './api/types';
 import { getMe, isMock, SessionExpired } from './api/jbch';
+import * as jbchApi from './api/jbch';
+import { supabase } from './api/supabase';
 import * as data from './api/data';
 import { kstKey, STUDY_BLOCK_SEC, STUDY_BREAK_SEC, studySecAt, useApp } from './store/AppStore';
 import { Icon } from './components/Icon';
@@ -98,11 +100,15 @@ function useProfileSync() {
     })).then(() => Promise.all([
       data.listClasses().then(setClasses),
       data.loadMyRecords().then((r) => r && applyRecords(r)),
-    ])).catch((e) => { if (e instanceof SessionExpired) signOut(); /* offline or server hiccup: keep the user signed in */ });
+    ])).catch((e) => { if (e instanceof SessionExpired) { try { sessionStorage.setItem('login:notice', e.message); } catch { /* 저장 안 됨 */ } signOut(); } /* offline or server hiccup: keep the user signed in */ });
     sync();
+    // 세션 갱신이 실패해서 로그인이 풀리면, 화면마다 "권한 없음" 오류가 나는 대신 로그인 화면으로 보내요
+    const { data: sub } = supabase?.auth.onAuthStateChange((ev) => {
+      if (ev === 'SIGNED_OUT' && !jbchApi.loggingOut) { try { sessionStorage.setItem('login:notice', '로그인이 풀렸어요. 다시 로그인해 주세요.'); } catch { /* 저장 안 됨 */ } signOut(); }
+    }) ?? { data: null };
     const onVis = () => document.visibilityState === 'visible' && sync();
     document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
+    return () => { document.removeEventListener('visibilitychange', onVis); sub?.subscription.unsubscribe(); };
   }, [signedIn, s.hash, setUser, signOut, applyRecords, setClasses]);
 }
 

@@ -480,3 +480,24 @@ body:has(.sheet) { overflow: hidden; }
 .reader-top { position: sticky; top: 0; z-index: 15; background: var(--bg); margin: 0 -16px; padding: calc(env(safe-area-inset-top, 0px) + 4px) 22px 6px; }
 .fade-in { animation: fade .25s var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } }
+
+/* 달력: 교회 태그, 오늘 줄, 더 보기 */
+.tag.purple { background: #f1ecfe; color: #6b46d9; }
+[data-theme='dark'] .tag.purple { background: #2a2340; color: #b9a4ff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .tag.purple { background: #2a2340; color: #b9a4ff; } }
+.today-line { display: flex; align-items: center; gap: 8px; color: var(--accent); padding: 8px 0 2px; }
+.today-line::after { content: ''; flex: 1; height: 1px; background: var(--accent); opacity: .4; }
+.list-row.today-row .num { color: var(--accent); }
+.more-row { justify-content: center; color: var(--accent); font-weight: 600; }
+/* 알림: 행 사이 구분선, 홈 화면 추가 카드 배경 */
+.list .list-row.row-btn { border-bottom: 1px solid var(--sunk); }
+.list .list-row.row-btn:last-child { border-bottom: 0; }
+.row-btn.card { background: var(--surface); }
+/* 더보기: 조용한 로그아웃 */
+.logout-link { align-self: center; margin: 4px 0 0; display: inline-flex; gap: 6px; align-items: center; padding: 0 16px; }
+.menu .group-head { margin: 0; font-size: 12px; }
+/* 관리자 홈 */
+.admin-table td, .admin-table th { white-space: nowrap; }
+.w-confirm { min-width: 76px; }
+section[tabindex='-1']:focus { outline: none; }
+.mid.num.blue { color: var(--accent); }

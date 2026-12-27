@@ -855,7 +855,9 @@ export async function disablePush(): Promise<void> {
 
 // ---------------------------------------------------------------- 고등부 달력
 
-export interface CalEvent { id?: string; date: string; endDate?: string; title: string; source: 'app' | 'church' | 'jbch' | 'exam' }
+export interface CalEvent { id?: string; date: string; endDate?: string; title: string; source: 'app' | 'church' | 'jbch' | 'exam'; place?: string }
+/** 달력 목록. missed = 못 불러온 곳 (예: ['교회']) — 비어 보여도 실패일 수 있어서 알려 줘요. */
+export type CalList = CalEvent[] & { missed?: string[] };
 const CHURCH_ID = '86';
 const YOUTH_GCODE = 4468; // 일산교회 홈페이지 일정의 "중고등부"
 
@@ -877,24 +879,29 @@ export async function weeklyMemory(): Promise<MemoryVerse | null> {
   }
 }
 
-export async function calendar(fromKey: string, toKey: string, myExams: Array<{ start: string; end: string }>): Promise<CalEvent[]> {
+export async function calendar(fromKey: string, toKey: string, myExams: Array<{ start: string; end: string }>): Promise<CalList> {
   const exams: CalEvent[] = myExams.filter((e) => e.end >= fromKey && e.start <= toKey).map((e) => ({ date: e.start, endDate: e.end, title: '내 시험 기간', source: 'exam' }));
   if (!supabase) return [...mock.EVENTS.map((e) => ({ ...e, source: e.source as CalEvent['source'] })), ...exams].sort((a, b) => a.date.localeCompare(b.date));
   type Sched = { id: number; title: string; start_date: string; end_date: string; gCode: number | null };
   type Sem = { id: number; title: string; dateStart: string; dateEnd: string; churchname?: string; location?: string };
+  const missed: string[] = [];
   const [ev, church, sem] = await Promise.all([
     db().from('events').select('id, title, starts, ends').lte('starts', toKey).or(`ends.gte.${fromKey},and(ends.is.null,starts.gte.${fromKey})`),
-    callFunction<{ list?: Sched[] }>('jbch', { path: '/ex/church_schedule.php', body: { chId: CHURCH_ID, act: 'list', start: fromKey, end: toKey, limit: 500 } }).catch(() => ({ list: [] })),
-    callFunction<Sem[] | { result?: Sem[] } | null>('jbch', { path: '/ex/sche_seminar.php', body: { start: fromKey, end: toKey, chId: CHURCH_ID } }).catch(() => []),
+    callFunction<{ list?: Sched[] }>('jbch', { path: '/ex/church_schedule.php', body: { chId: CHURCH_ID, act: 'list', start: fromKey, end: toKey, limit: 500 } }).catch(() => { missed.push('교회'); return { list: [] }; }),
+    callFunction<Sem[] | { result?: Sem[] } | null>('jbch', { path: '/ex/sche_seminar.php', body: { start: fromKey, end: toKey, chId: CHURCH_ID } }).catch(() => { missed.push('선교회'); return []; }),
   ]);
   const semRows = Array.isArray(sem) ? sem : sem?.result ?? [];
-  return [
+  if (ev.error) { if (/permission denied/i.test(ev.error.message)) throw new Error('로그인이 풀렸어요. 다시 로그인해 주세요.'); missed.push('고등부'); }
+  const out: CalList = [
     ...(ev.data ?? []).map((e) => ({ id: e.id, date: e.starts, endDate: e.ends ?? undefined, title: e.title, source: 'app' as const })),
     ...(church.list ?? []).filter((x) => x.gCode === null || x.gCode === YOUTH_GCODE)
       .map((x) => ({ date: x.start_date, endDate: x.end_date !== x.start_date ? x.end_date : undefined, title: x.title, source: 'church' as const })),
-    ...semRows.map((x) => ({ date: x.dateStart, endDate: x.dateEnd !== x.dateStart ? x.dateEnd : undefined, title: x.title, source: 'jbch' as const })),
+    ...semRows.map((x) => ({ date: x.dateStart, endDate: x.dateEnd !== x.dateStart ? x.dateEnd : undefined, title: x.title, source: 'jbch' as const, place: x.location || undefined })),
     ...exams,
   ].sort((a, b) => a.date.localeCompare(b.date));
+  if (missed.length === 3) throw new Error('일정을 불러오지 못했어요');
+  out.missed = missed;
+  return out;
 }
 
 export async function addEvent(title: string, starts: string, ends?: string) {

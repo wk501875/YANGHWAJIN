@@ -47,6 +47,8 @@ export function Home() {
   const { data: unread } = useRemote(data.unreadCount, 0);
   const { data: awards } = useRemote(data.recentAwards, []);
   const { data: verse } = useRemote(data.weeklyMemory, null);
+  const staff = u.role === 'teacher' || u.role === 'admin';
+  const todo = useRemote(() => (staff ? data.teacherTodo() : Promise.resolve(null)), null as data.TeacherTodo | null, [staff]);
   const { data: notices } = useRemote(() => data.live() ? data.listPosts('notice', personOf(u).userid) : Promise.resolve([]), []);
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
   const ranked = kind === 'word'
@@ -108,6 +110,8 @@ export function Home() {
           <span className={`memory-text ${verseOpen ? '' : 'clamp2'}`}>{verse.text}</span>
         </button>
       )}
+
+      {staff && todo.data && <TeacherCard todo={todo.data} classId={u.classId ?? undefined} />}
 
       <section className="card stack g14">
         <div className="row between">
@@ -259,5 +263,28 @@ export function Home() {
 
       <InstallCard />
     </main>
+  );
+}
+
+/** 선생님·관리자만: 지금 확인할 일. 0인 줄은 빼고, 아무것도 없으면 한 줄로. */
+function TeacherCard({ todo, classId }: { todo: data.TeacherTodo; classId?: string }) {
+  const mine = classId ? todo.inactive.filter((p) => p.classId === classId).length : 0;
+  const rows: Array<[string, string, string]> = [];
+  if (todo.signups) rows.push(['가입 승인 대기', `${todo.signups}명`, '/more/admin#approve']);
+  if (todo.gyoje) rows.push(['교제록 승인 대기', `${todo.gyoje}건`, '/more/admin#gyoje']);
+  if (todo.anon) rows.push(['답장 기다리는 익명 기도', `${todo.anon}개`, '/board?tab=prayer']);
+  if (todo.inactive.length) rows.push(['이번 주 아직 안 읽은 학생', classId ? `우리 반 ${mine}명 · 전체 ${todo.inactive.length}명` : `${todo.inactive.length}명`, '/more/admin#inactive']);
+  return (
+    <section className="card list teacher-card">
+      <h2 className="h3 teacher-head">선생님 할 일</h2>
+      {rows.length === 0 && <div className="small muted teacher-empty">지금 확인할 일이 없어요.</div>}
+      {rows.map(([label, n, to]) => (
+        <Link key={label} to={to} className="list-row">
+          <span className="f1 min0 small">{label}</span>
+          <b className="num small">{n}</b>
+          <Icon name="next" size={18} />
+        </Link>
+      ))}
+    </section>
   );
 }

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import type { Role } from '../api/types';
 import * as data from '../api/data';
 import { useApp } from '../store/AppStore';
@@ -26,6 +26,12 @@ export function Admin() {
   const onRoster = (m: data.MemberRow) => roster.find((r) => r.name === m.name && r.sex === m.sex);
   const { data: scores } = useRemote(data.classScores, []);
   const { data: suggestions } = useRemote(() => data.listSuggestions(''), []);
+  // 홈 카드에서 #approve, #gyoje, #inactive로 들어오면 그 칸으로 (목록이 그려진 뒤에)
+  const { hash } = useLocation();
+  const ready = !members.loading && !gyoje.loading && !inactive.loading;
+  useEffect(() => {
+    if (hash && ready) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, [hash, ready]);
   const [pick, setPick] = useState<Record<string, string>>({});
   const [note, setNote] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<data.MemberRow | null>(null);
@@ -150,7 +156,7 @@ export function Admin() {
       </section>
 
       {/* 이번 주 한 번도 안 읽은 학생 */}
-      <section className="card stack g6">
+      <section id="inactive" className="card stack g6">
         <div className="row between"><h3>이번 주 아직 안 읽은 학생</h3><span className="small muted">월요일부터 · {inactive.data.length}명</span></div>
         {inactive.error && <span className="small danger">{inactive.error}</span>}
         {!inactive.loading && !inactive.error && inactive.data.length === 0 && <span className="small muted">모든 학생이 이번 주에 한 번 이상 읽었어요.</span>}

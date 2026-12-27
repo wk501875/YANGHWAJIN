@@ -183,7 +183,7 @@ export function QnaGame() {
                   <h3 className="m0 fs15">질문 힌트</h3>
                   {host && <button className="btn sm" onClick={() => host.giveHint()}>{pub.hint ? '다른 질문' : '질문 보기'}</button>}
                 </div>
-                <div className={pub.hint ? 'bold fs17' : 'small muted'}>{pub.hint || (host ? '질문이 안 떠오르면 눌러 보세요.' : '질문이 안 떠오르면 진행자가 힌트를 보여줄 거예요.')}</div>
+                <div className={pub.hint ? 'bold fs17' : 'small muted'}>{pub.hint || (host ? '질문이 안 떠오르면 눌러 보세요.' : '질문이 안 떠오르면 진행자가 힌트를 보여 줘요.')}</div>
               </section>
 
               <section className="card stack">

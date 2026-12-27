@@ -45,7 +45,7 @@ function ReadSheet({ post, onClose }: { post: BoardPost; onClose: () => void }) 
           }} />
         </>
       )}
-      {!list.loading && !list.error && unread.length === 0 && <div className="small">모두 읽었어요 🎉</div>}
+      {!list.loading && !list.error && unread.length === 0 && <div className="small">모두 읽었어요</div>}
       <button className="btn soft full" onClick={onClose}>닫기</button>
     </div>
   );

@@ -838,6 +838,24 @@ export interface CalEvent { id?: string; date: string; endDate?: string; title: 
 const CHURCH_ID = '86';
 const YOUTH_GCODE = 4468; // 일산교회 홈페이지 일정의 "중고등부"
 
+/** 이번 주 주암송 (일산교회 기준). 하루 한 번만 받아 두고, 실패하면 지난번 것을 보여 줘요. */
+export interface MemoryVerse { label: string; text: string }
+export async function weeklyMemory(): Promise<MemoryVerse | null> {
+  if (!supabase) return { label: '미가 7:19', text: '다시 우리를 긍휼히 여기셔서 우리의 죄악을 발로 밟으시고 우리의 모든 죄를 깊은 바다에 던지시리이다' };
+  const key = 'memory:week';
+  let saved: { day: string; v: MemoryVerse } | null = null;
+  try { saved = JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { /* ignore */ }
+  if (saved && saved.day === today()) return saved.v;
+  try {
+    const r = await callFunction<{ this?: { label?: string; text?: string } }>('jbch', { path: '/ex/bible_memory.php', body: { chId: CHURCH_ID } });
+    const v = r?.this?.label && r.this.text ? { label: r.this.label, text: r.this.text } : null;
+    if (v) try { localStorage.setItem(key, JSON.stringify({ day: today(), v })); } catch { /* storage full */ }
+    return v ?? saved?.v ?? null;
+  } catch {
+    return saved?.v ?? null;
+  }
+}
+
 export async function calendar(fromKey: string, toKey: string, myExams: Array<{ start: string; end: string }>): Promise<CalEvent[]> {
   const exams: CalEvent[] = myExams.filter((e) => e.end >= fromKey && e.start <= toKey).map((e) => ({ date: e.start, endDate: e.end, title: '내 시험 기간', source: 'exam' }));
   if (!supabase) return [...mock.EVENTS.map((e) => ({ ...e, source: e.source as CalEvent['source'] })), ...exams].sort((a, b) => a.date.localeCompare(b.date));

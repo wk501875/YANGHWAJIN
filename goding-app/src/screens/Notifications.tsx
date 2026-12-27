@@ -5,6 +5,7 @@ import { useApp } from '../store/AppStore';
 import { useRemote } from '../lib/useRemote';
 import { Icon } from '../components/Icon';
 import { PageHead, timeAgo } from '../components/ui';
+import { InstallGuide, standalone } from '../components/InstallCard';
 
 export function Notifications() {
   const { toast } = useApp();
@@ -29,6 +30,7 @@ export function Notifications() {
     }
   }
 
+  const [guide, setGuide] = useState(false);
   return (
     <main className="page">
       <PageHead back title="알림" />
@@ -39,6 +41,13 @@ export function Notifications() {
         </div>
         <button className={`btn sm ${push ? 'grey' : ''}`} disabled={busy || push === null || !data.pushSupported()} onClick={togglePush}>{push ? '끄기' : '켜기'}</button>
       </section>
+      {!standalone() && (
+        <button className="card list-row row-btn install-link" onClick={() => setGuide(true)}>
+          <span className="f1 min0"><span className="bold">홈 화면에 추가하는 방법</span><span className="tiny muted block">앱처럼 열고, 아이폰도 알림을 받을 수 있어요</span></span>
+          <Icon name="next" size={18} />
+        </button>
+      )}
+      <InstallGuide open={guide} onClose={() => setGuide(false)} />
 
       <section className="card list">
         {!list.loading && list.data.length === 0 && <div className="empty">아직 알림이 없어요.</div>}

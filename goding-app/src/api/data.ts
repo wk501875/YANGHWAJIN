@@ -925,3 +925,20 @@ export async function saveOfficerDuties(d: OfficerDuties) {
     sunday: d.sunday.map((x) => ({ role: x.label, who: x.who })), mcheyne: d.mcheyne.map((x) => ({ day: x.label, who: x.who })),
   }), '당번표 저장');
 }
+
+// ---------------------------------------------------------------- 선생님 홈 카드
+
+export interface TeacherTodo { signups: number; gyoje: number; anon: number; inactive: Person[] }
+/** 홈의 "선생님 할 일" 카드: 관리자 홈의 숫자들을 한 번에. 하나가 실패해도 나머지는 보여 줘요. */
+export async function teacherTodo(): Promise<TeacherTodo> {
+  const safe = <T,>(p: Promise<T>, d: T) => p.catch(() => d);
+  const [members, gyoje, anon, inactive] = await Promise.all([
+    safe(listMembers(), [] as MemberRow[]), safe(pendingGyoje(), [] as BoardPost[]), safe(listAnon(), [] as AnonPrayer[]), safe(inactiveThisWeek(), [] as Person[]),
+  ]);
+  return {
+    signups: members.filter((m) => !m.approved && (m.classId || m.signupKind)).length,
+    gyoje: gyoje.filter((g) => g.gyoje?.status === 'pending').length,
+    anon: anon.filter((a) => !a.reply).length,
+    inactive,
+  };
+}

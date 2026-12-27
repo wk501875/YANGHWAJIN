@@ -451,3 +451,5 @@ h2.label { margin: 0; font-weight: 500; }
 .how-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin: 0 0 -6px -8px; }
 .how-caret { display: inline-flex; transform: rotate(90deg); transition: transform .2s var(--ease-out); }
 .how-caret.up { transform: rotate(-90deg); }
+.teacher-head { padding: 4px 0 6px; }
+.teacher-empty { padding: 4px 0 8px; }

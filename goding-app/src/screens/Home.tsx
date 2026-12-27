@@ -159,8 +159,9 @@ export function Home() {
         </Link>
         <Link to="/study" className="card tight stack g6 nodeco inherit">
           <span className="small muted">오늘 공부</span>
-          <span className="mid num nowrap">{hm(studySec)}</span>
-          <span className="tiny muted">{s.study.runningSince ? <b className="blue">공부 중 ›</b> : '타이머 열기 ›'}</span>
+          {s.study.runningSince
+            ? <LiveStudy base={s.study.todaySec} since={s.study.runningSince} />
+            : <><span className="mid num nowrap">{hm(studySec)}</span><span className="tiny muted">타이머 열기 ›</span></>}
         </Link>
       </div>
 
@@ -286,5 +287,25 @@ function TeacherCard({ todo, classId }: { todo: data.TeacherTodo; classId?: stri
         </Link>
       ))}
     </section>
+  );
+}
+
+/** 공부 중일 때 홈에서도 초 단위로 흐르는 시간. "25:13", 한 시간이 넘으면 "1:05:32". */
+function LiveStudy({ base, since }: { base: number; since: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const sec = Math.max(0, Math.floor(base + (now - since) / 1000));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const ss = String(sec % 60).padStart(2, '0');
+  const clock = h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+  return (
+    <>
+      <span className="mid num nowrap" role="timer" aria-label={`오늘 공부 ${hm(sec)}`}>{clock}</span>
+      <span className="tiny blue bold row g6"><span className="live-dot" aria-hidden="true" />공부 중 ›</span>
+    </>
   );
 }

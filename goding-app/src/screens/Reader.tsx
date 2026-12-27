@@ -5,11 +5,12 @@ import type { Verse } from '../api/types';
 import * as jbch from '../api/jbch';
 import * as tov from '../api/tov';
 import { DicInline } from '../components/Dic';
-import { useApp } from '../store/AppStore';
+import { useApp, useDerived } from '../store/AppStore';
 import { BOOK_CHAPTERS, chapterRef, dateKey, fromKey, readingFor } from '../lib/mccheyne';
 import { copyText, shareVerse } from '../lib/share';
 import { Icon } from '../components/Icon';
 import { saveLast } from './BibleBooks';
+import { Sheet } from '../components/ui';
 
 const HL = { yellow: 'var(--hl-yellow)', mint: 'var(--hl-mint)', blue: 'var(--hl-blue)' } as const;
 const HL_NAME = { yellow: '노랑', mint: '초록', blue: '파랑' } as const;
@@ -49,7 +50,10 @@ export function Reader() {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(params.get('d') ?? '') ? params.get('d')! : todayKey;
   const isToday = day === todayKey;
   const q = isToday ? '' : `?d=${day}`;
-  const { s, markRead, unmarkRead, highlight, share, toast, setReaderSize } = useApp();
+  const { s, markRead, unmarkRead, highlight, share, toast, setReaderSize, takeBreakBible } = useApp();
+  const breakRead = (loc.state as { breakRead?: boolean } | null)?.breakRead === true; // 공부 쉬는 시간에 연 장
+  const { streak } = useDerived();
+  const future = day > todayKey; // 아직 안 온 날은 읽음 표시를 못 해요
   const chapters = readingFor(fromKey(day));
   const c = free ? chapterRef(fb, fch) : chapters[i];
   const target = free ? params.get('v') : null;
@@ -61,6 +65,8 @@ export function Reader() {
   const [word, setWord] = useState<string | null>(null); // 펼친 단어: `${절 코드}|${단어}`
   const [lookup, setLookup] = useState<((w: string) => tov.DicHit | null) | null>(null); // 사전에 있는 단어만 보여 줘요
   const [moreSermons, setMoreSermons] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [allDone, setAllDone] = useState(false);
   const chaptersMulti = jbch.chaptersOf(c).length > 1;
   const doneList = s.readDone[day] ?? [];
   const done = doneList.includes(i);
@@ -80,7 +86,7 @@ export function Reader() {
         .then((l) => setNotes(Object.fromEntries(l.filter((x): x is tov.ChapterNotes => !!x).map((x) => [x.c, x]))));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c.ref]);
+  }, [c.ref, reload]);
 
   // 성경 전체에서 연 장은 "이어 읽기"로 기억해요
   const fromBooks = (loc.state as { from?: string } | null)?.from === 'books';
@@ -98,8 +104,14 @@ export function Reader() {
   const clear = () => setPicked([]);
 
   useBackClose(sel.length > 0, clear);
-  /** With verses selected, the first tap on any bottom control just clears the selection. */
-  const guard = (fn: () => void) => () => (sel.length ? clear() : fn());
+  // Esc로도 선택을 풀어요
+  useEffect(() => {
+    if (!sel.length) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') clear(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sel.length]);
+  const guard = (fn: () => void) => fn;
 
   const toggle = (v: Verse) => setPicked((p) => (p.includes(v.code) ? p.filter((x) => x !== v.code) : [...p, v.code]));
   const sameColor = sel.length > 0 && sel.every((v) => s.highlights[v.code] === s.highlights[sel[0].code]) ? s.highlights[sel[0].code] : undefined;
@@ -107,7 +119,8 @@ export function Reader() {
 
   async function onShare() {
     const r = await shareVerse(sel.map((v) => ({ n: v.paragraph, text: v.sentence })), ref);
-    if (r === 'failed') return;
+    if (r === 'cancelled') return;
+    if (r === 'failed') { toast('공유가 막혀 있어요. 복사를 눌러 붙여 넣어 주세요'); return; }
     const first = share();
     toast(r === 'copied' ? '복사했어요. 카톡에 붙여 넣어 보내세요' : first ? '공유했어요 · 말씀 랭킹 +1점' : '공유했어요');
     clear();
@@ -127,10 +140,15 @@ export function Reader() {
   }
 
   function finish() {
+    if (future) return;
     markRead(i, day);
-    const left = chapters.findIndex((_, k) => k !== i && !doneList.includes(k));
-    toast(left === -1 ? (isToday ? '오늘 4장을 모두 읽었어요' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 읽기를 마쳤어요`) : '읽음으로 표시했어요');
-    if (left !== -1) nav(`/read/${left}${q}`, { replace: true, state: loc.state }); else leave();
+    if (breakRead) { takeBreakBible(); toast('쉬는 시간 끝 · 공부 탭에서 "이어 하기"를 눌러요'); nav('/study', { replace: true }); return; }
+    // 다음 순서의 안 읽은 장으로 (4장 뒤엔 1장부터 다시 찾아요)
+    const order = [1, 2, 3].map((d) => (i + d) % 4);
+    const left = order.find((k) => !doneList.includes(k));
+    if (left === undefined) { setAllDone(true); return; }
+    toast(`${c.ref} 읽음 · 다음은 ${chapters[left].ref}`);
+    nav(`/read/${left}${q}`, { replace: true, state: loc.state });
   }
 
   return (
@@ -139,7 +157,7 @@ export function Reader() {
         <button className="circle-btn" onClick={guard(leave)} aria-label="읽기 목록으로"><Icon name="back" /></button>
         <div className="center">
           <div className="eyebrow">{free ? '성경' : `${isToday ? '오늘' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`} 맥체인 ${i + 1} / 4`}</div>
-          <div className="title fs18">{c.ref}</div>
+          <h1 className="title fs18 m0">{c.ref}</h1>
         </div>
         <div className="row g2" role="group" aria-label="글자 크기">
           <button className="circle-btn fs13 bold" onClick={() => setReaderSize(s.readerSize - 1.5)} aria-label="글자 작게" disabled={s.readerSize <= 15}>가-</button>
@@ -150,10 +168,10 @@ export function Reader() {
       {jbch.isMock && <div className="tag self-center">개발 모드 · 예시 본문(시편 145편)</div>}
 
       <article className="card verses" style={{ fontSize: s.readerSize }}>
-        {err && <p className="muted small">{err}</p>}
+        {err && <div className="stack g8 items-start"><p className="muted small m0">{err}</p><button className="btn soft sm" onClick={() => setReload((n) => n + 1)}>다시 불러오기</button></div>}
         {!verses && !err && <p className="muted small">본문을 불러오는 중…</p>}
         {verses?.length === 0 && <p className="muted small">본문이 없어요.</p>}
-        {verses && verses.length > 0 && sel.length === 0 && <p className="tiny muted verse-hint">절을 눌러 고르면 형광펜, 복사, 공유를 할 수 있어요. 여러 절도 고를 수 있어요.</p>}
+        {verses && verses.length > 0 && <p className="tiny muted verse-hint" style={sel.length ? { visibility: 'hidden' } : undefined}>절을 눌러 고르면 형광펜, 복사, 공유를 할 수 있어요. 여러 절도 고를 수 있어요.</p>}
         {verses?.map((v, k) => {
           const h = s.highlights[v.code];
           const newChapter = k > 0 && verses[k - 1].chapter !== v.chapter;
@@ -236,15 +254,15 @@ export function Reader() {
       )}
 
       {sel.length > 0 && (
-        <section className="card stack float-card">
+        <section className="card stack float-card" role="region" aria-label="고른 절" aria-live="polite">
           <div className="row between">
             <span className="small bold">{ref} <span className="muted medium">· {sel.length}절 선택</span></span>
             <button className="circle-btn bg-sunk" onClick={clear} aria-label="선택 해제"><Icon name="close" size={18} /></button>
           </div>
           <div className="row g10 wrap">
             {(Object.keys(HL) as Array<keyof typeof HL>).map((k) => (
-              <button key={k} aria-label={`형광펜 ${HL_NAME[k]}`} onClick={() => { sel.forEach((v) => highlight(v.code, k)); clear(); toast('하이라이트에 저장했어요'); }}
-                className={`swatch ${sameColor === k ? 'on' : ''}`} style={{ background: HL[k] }} />
+              <button key={k} aria-label={`형광펜 ${HL_NAME[k]}`} aria-pressed={sameColor === k} onClick={() => { sel.forEach((v) => highlight(v.code, k)); clear(); toast(`${HL_NAME[k]} 형광펜으로 칠했어요`); }}
+                className={`swatch ${sameColor === k ? 'on' : ''}`} style={{ background: HL[k] }}>{sameColor === k && <Icon name="check" size={18} stroke={3} />}</button>
             ))}
             {anyHighlighted && <button className="btn soft sm" onClick={() => { sel.forEach((v) => highlight(v.code, null)); clear(); }}>지우기</button>}
           </div>
@@ -255,7 +273,7 @@ export function Reader() {
         </section>
       )}
 
-      <div className="actionbar">
+      {sel.length === 0 && <div className="actionbar">
         {free ? (
           <div className="in">
             <button className="btn grey" disabled={fch <= 1} onClick={guard(() => nav(`/bible/${fb}/${fch - 1}`, { replace: true, state: loc.state }))} aria-label="이전 장"><Icon name="back" /></button>
@@ -264,14 +282,25 @@ export function Reader() {
           </div>
         ) : (
         <div className="in">
-          <button className="btn grey" onClick={guard(leave)} aria-label="목록"><Icon name="more" /></button>
+          <button className="btn grey" onClick={guard(leave)} aria-label="읽기 목록으로"><Icon name="back" /></button>
           {done
             ? <button className="btn grey f1" onClick={guard(() => { unmarkRead(i, day); toast('읽음 표시를 취소했어요'); })}><Icon name="check" /> 읽음 · 눌러서 취소</button>
-            : <button className="btn f1" onClick={guard(finish)}><Icon name="check" /> 다 읽었어요</button>}
-          <button className="btn grey" onClick={guard(() => nav(`/read/${(i + 1) % 4}${q}`, { replace: true, state: loc.state }))} aria-label="다음 장"><Icon name="next" /></button>
+            : future
+              ? <button className="btn grey f1" disabled>그날이 되면 표시할 수 있어요</button>
+              : <button className="btn f1" disabled={!verses} onClick={guard(finish)}><Icon name="check" /> 다 읽었어요</button>}
+          <button className="btn grey" disabled={i >= 3} onClick={guard(() => nav(`/read/${i + 1}${q}`, { replace: true, state: loc.state }))} aria-label="다음 장"><Icon name="next" /></button>
         </div>
         )}
-      </div>
+      </div>}
+
+      <Sheet open={allDone} onClose={() => { setAllDone(false); leave(); }} label="오늘 읽기 완료">
+        <div className="stack g12 center items-center">
+          <Icon name="check" size={32} stroke={2.6} />
+          <h2 className="h3 m0">{isToday ? '오늘 맥체인 4장을 다 읽었어요' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 4장을 다 읽었어요`}</h2>
+          {isToday && <p className="small muted m0">{streak}일 연속으로 읽고 있어요. 내일 말씀도 기다릴게요.</p>}
+          <button className="btn full" onClick={() => { setAllDone(false); leave(); }}>읽기 목록으로</button>
+        </div>
+      </Sheet>
     </main>
   );
 }

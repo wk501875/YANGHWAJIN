@@ -8,7 +8,7 @@ import { WEEKDAYS } from '../components/ui';
 import { useRemote } from '../lib/useRemote';
 import * as jbch from '../api/jbch';
 
-const label = (d: Date) => `${d.getMonth() + 1}월 ${d.getDate()}일 ${WEEKDAYS[d.getDay()]}`;
+const label = (d: Date) => `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`;
 const shift = (key: string, n: number) => { const d = fromKey(key); d.setDate(d.getDate() + n); return dateKey(d); };
 
 export function Bible() {
@@ -52,7 +52,7 @@ export function Bible() {
             const on = done.includes(i);
             return (
               <Link key={i} to={`/read/${i}${q}`} state={{ fromBible: true }} className="list-row roomy">
-                <span className={`check-box ${on ? 'on' : ''}`}>
+                <span className={`check-box ${on ? 'on' : ''}`} aria-hidden="true">
                   {on && <Icon name="check" size={15} stroke={3} />}
                 </span>
                 <span className="f1 min0">
@@ -69,7 +69,7 @@ export function Bible() {
           <button className="btn soft full" onClick={async () => {
             const r = await shareRange(chapters.map((c) => c.ref), fromKey(day));
             if (r === 'copied') toast('복사했어요. 카톡방에 붙여 넣어 보내세요');
-            else if (r === 'failed') toast('공유하지 못했어요');
+            else if (r === 'failed') toast('공유가 막혀 있어요. 잠시 뒤 다시 해 주세요');
           }}><Icon name="share" /> 카톡방에 {isToday ? '오늘' : '이날'} 범위 공유</button>
         </div>
       </section>
@@ -78,7 +78,7 @@ export function Bible() {
         <section className="card stack g4">
           <div className="row between"><h3>밀린 읽기</h3><span className="small muted">최근 7일 · {missedTotal}장</span></div>
           {missed.map((x) => (
-            <button key={x.key} className="list-row row-btn" onClick={() => go(x.key)}>
+            <button key={x.key} className="list-row row-btn" onClick={() => { go(x.key); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
               <span className="f1">{label(fromKey(x.key))}</span>
               <span className="tag">{x.left}장 남음</span>
               <Icon name="next" size={18} />
@@ -93,11 +93,11 @@ export function Bible() {
         <section className="card tight stack g4"><span className="small muted">이번 달</span><span className="mid num">{monthChapters}장</span></section>
       </div>
       <section className="card tight row between">
-        <span className="small">오늘 카톡 공유</span>
+        <span className="small">오늘 구절 카톡 공유</span>
         <span className={`tag ${sharedToday ? 'blue' : ''}`}>{sharedToday ? '완료 · 말씀 랭킹 +1점' : '아직'}</span>
       </section>
       <p className="tiny muted hint">
-        구절을 누르면 형광펜, 복사, 카톡 공유를 할 수 있어요. 공유는 하루 1번까지 분반 말씀 랭킹 점수에 들어가요.<br />
+        읽다가 구절을 골라 카톡으로 공유하면 하루 1번 말씀 랭킹 점수에 들어가요. 위의 범위 공유는 점수에 들어가지 않아요.<br />
         읽기표 출처: <a className="inherit" href="https://github.com/willswire/mcheyne" target="_blank" rel="noreferrer">willswire/mcheyne</a> (Apache 2.0)
       </p>
     </main>

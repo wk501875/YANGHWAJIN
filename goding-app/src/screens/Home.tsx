@@ -52,7 +52,7 @@ export function Home() {
   const { data: verse } = useRemote(data.weeklyMemory, null);
   const staff = u.role === 'teacher' || u.role === 'admin';
   const todo = useRemote(() => (staff ? data.teacherTodo() : Promise.resolve(null)), null as data.TeacherTodo | null, [staff]);
-  const { data: notices } = useRemote(() => data.live() ? data.listPosts('notice', personOf(u).userid) : Promise.resolve([]), []);
+  const { data: notices, loading: noticesLoading, error: noticesErr, reload: reloadNotices } = useRemote(() => data.live() ? data.listPosts('notice', personOf(u).userid) : Promise.resolve([]), []);
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
   const ranked = kind === 'word'
     ? rank(scores, wordScore, (x) => x.participatingRead).map((x) => ({ id: x.classId, score: wordScore(x), name: x.name }))
@@ -246,7 +246,7 @@ export function Home() {
       </section>
 
       {awards.length > 0 && (
-        <section className="card stack g6">
+        <section className="fade-in card stack g6">
           <h2 className="h3">{Number(awards[0].month.slice(5, 7))}월 시상</h2>
           {awards.map((a) => <div key={a.category} className="row between small"><span>{a.category === 'word' ? '말씀 랭킹 1위' : '공부 랭킹 1위'}</span><b>{className(a.classId)}{a.classId === u.classId ? ' · 우리 반' : ''}</b></div>)}
         </section>
@@ -257,18 +257,22 @@ export function Home() {
           <span className="f1 min0"><span className="tiny muted">공지</span><br />
             {notices[0]?.title || !data.live()
               ? <span className="name">{notices[0]?.title ?? '12월 겨울 수련회 신청 안내'}</span>
+              : noticesLoading ? <span className="small muted">공지를 불러오는 중…</span>
+              : noticesErr ? <span className="small muted">공지를 불러오지 못했어요</span>
               : <span className="small muted">새 공지가 없어요</span>}
           </span>
-          <Icon name="next" size={18} />
+          {noticesErr && !noticesLoading
+            ? <button type="button" className="linkbtn small" onClick={(e) => { e.preventDefault(); reloadNotices(); }}>다시 시도</button>
+            : <Icon name="next" size={18} />}
         </Link>
         {birthdays.length > 0 && (
-          <Link to="/board?tab=prayer" className="list-row">
+          <Link to="/board?tab=prayer" className="list-row fade-in">
             <span className="f1"><span className="tiny muted">오늘 생일</span><br />{birthdays.map((b, k) => <span key={b.userid}>{k > 0 && ', '}<span className="name">{b.name}</span> <span className="name-sub">· {className(b.classId)}</span></span>)}</span>
             <Icon name="next" size={18} />
           </Link>
         )}
         {exams.length > 0 && (
-          <Link to="/more/calendar" className="list-row">
+          <Link to="/more/calendar" className="list-row fade-in">
             <span className="f1"><span className="tiny muted">이번 주 시험</span><br /><span className="small">{exams.map((x) => `${className(x.classId)} ${x.n}명`).join(' · ')}</span></span>
             <Icon name="next" size={18} />
           </Link>

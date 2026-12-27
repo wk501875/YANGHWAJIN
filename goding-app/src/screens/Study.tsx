@@ -30,6 +30,8 @@ export function Study() {
   const tab = staff ? pickedTab : 'class';
   const [breakOpen, setBreakOpen] = useState(false);
   const [ex1, setEx1] = useState('');
+  const [moreGoals, setMoreGoals] = useState(false);
+  const [examOpen, setExamOpen] = useState(false);
   const [ex2, setEx2] = useState('');
   const running = !!s.study.runningSince;
   const blockSec = s.study.blockStart + (running ? (Date.now() - s.study.runningSince!) / 1000 : 0);
@@ -118,14 +120,40 @@ export function Study() {
           </div>
         )}
         <div className="chips wrap" role="group" aria-label="공부 목표 시간">
-          {GOAL_CHOICES_SEC.map((sec) => (
+          {GOAL_CHOICES_SEC.filter((sec, k) => moreGoals || k < 4 || goal === sec).map((sec) => (
             <button key={sec} className="chip" aria-pressed={goal === sec} onClick={() => pickGoal(sec)}>{goalText(sec)}</button>
           ))}
+          {!moreGoals && GOAL_CHOICES_SEC.length > 4 && <button className="chip" onClick={() => setMoreGoals(true)}>더 보기</button>}
         </div>
         <span className="tiny muted">
           목표를 채운 날은 분반 점수에 보너스 {GOAL_BONUS_HOURS}시간이 더해져요. 공부를 시작한 뒤에는 목표를 높일 수만 있어요.
           {month.days > 0 && <> 이번 달 {month.days}일 공부 · 목표 달성 {month.goalDays}일 (보너스 {month.bonusHours}시간)</>}
         </span>
+      </section>
+
+      <section className="card stack">
+        <button className="list-row row-btn" aria-expanded={examOpen} onClick={() => setExamOpen(!examOpen)}>
+          <span className="f1 min0">
+            <span className="bold block">시험 기간 등록</span>
+            <span className="tiny muted block">{s.exams.length ? `${s.exams.length}개 등록됨 · ` : ''}등록한 날은 성경을 못 읽어도 연속 기록이 끊기지 않아요</span>
+          </span>
+          <span className={`how-caret ${examOpen ? 'up' : ''}`}><Icon name="next" size={18} /></span>
+        </button>
+        {examOpen && <>
+        <div className="grid2">
+          <div className="field"><label htmlFor="ex1">시작</label><input id="ex1" type="date" className="input" value={ex1} onChange={(e) => setEx1(e.target.value)} /></div>
+          <div className="field"><label htmlFor="ex2">끝</label><input id="ex2" type="date" className="input" min={ex1 || undefined} value={ex2} onChange={(e) => setEx2(e.target.value)} /></div>
+        </div>
+        {ex1 && ex2 && ex2 < ex1 && <span className="tiny danger">끝 날짜가 시작 날짜보다 빨라요.</span>}
+        <button className="btn soft" disabled={!ex1 || !ex2 || ex2 < ex1} onClick={() => { addExam(ex1, ex2); setEx1(''); setEx2(''); toast('시험 기간을 등록했어요. 그동안 연속 기록이 끊기지 않아요'); }}>시험 기간 등록</button>
+        {s.exams.map((e) => (
+          <div key={e.start + e.end} className="row between small">
+            <span><span className="tag blue">등록됨</span> {e.start.slice(5).replace('-', '/')} ~ {e.end.slice(5).replace('-', '/')}</span>
+            <ConfirmButton label="삭제" confirmLabel="정말 삭제" onConfirm={() => { removeExam(e.start, e.end); toast('시험 기간을 지웠어요'); }} />
+          </div>
+        ))}
+        <span className="tiny muted">등록하면 홈의 "이번 주 시험"에 분반별 인원으로 보여요.</span>
+        </>}
       </section>
 
       <section className="card">
@@ -163,23 +191,6 @@ export function Study() {
 
       <span className="tiny muted px4">분반 점수 = (1인 평균 공부 시간 + 목표 보너스) × 참여 비율 · 하루 {STUDY_DAY_MIN_SEC / 60}분 이상 공부한 날이 한 달에 4일 이상이면 참여예요.</span>
 
-      <div className="section-title">시험 기간</div>
-      <section className="card stack">
-        <span className="small">시험 기간으로 등록한 날은 성경을 못 읽어도 연속 기록이 끊기지 않아요.</span>
-        <div className="grid2">
-          <div className="field"><label htmlFor="ex1">시작</label><input id="ex1" type="date" className="input" value={ex1} onChange={(e) => setEx1(e.target.value)} /></div>
-          <div className="field"><label htmlFor="ex2">끝</label><input id="ex2" type="date" className="input" min={ex1 || undefined} value={ex2} onChange={(e) => setEx2(e.target.value)} /></div>
-        </div>
-        {ex1 && ex2 && ex2 < ex1 && <span className="tiny danger">끝 날짜가 시작 날짜보다 빨라요.</span>}
-        <button className="btn soft" disabled={!ex1 || !ex2 || ex2 < ex1} onClick={() => { addExam(ex1, ex2); setEx1(''); setEx2(''); toast('시험 기간을 등록했어요. 그동안 연속 기록이 끊기지 않아요'); }}>시험 기간 등록</button>
-        {s.exams.map((e) => (
-          <div key={e.start + e.end} className="row between small">
-            <span><span className="tag blue">등록됨</span> {e.start.slice(5).replace('-', '/')} ~ {e.end.slice(5).replace('-', '/')}</span>
-            <ConfirmButton label="삭제" confirmLabel="정말 삭제" onConfirm={() => { removeExam(e.start, e.end); toast('시험 기간을 지웠어요'); }} />
-          </div>
-        ))}
-        <span className="tiny muted">등록하면 홈의 "이번 주 시험"에 분반별 인원으로 보여요.</span>
-      </section>
 
       <Sheet open={breakOpen} onClose={() => setBreakOpen(false)} label="쉬는 시간">
         <h2 className="title">쉬는 시간이에요</h2>

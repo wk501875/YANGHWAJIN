@@ -453,3 +453,6 @@ h2.label { margin: 0; font-weight: 500; }
 .how-caret.up { transform: rotate(-90deg); }
 .teacher-head { padding: 4px 0 6px; }
 .teacher-empty { padding: 4px 0 8px; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: live-pulse 1.6s var(--ease-out) infinite; }
+@keyframes live-pulse { 0% { opacity: 1; transform: scale(1); } 70% { opacity: .35; transform: scale(.8); } 100% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }

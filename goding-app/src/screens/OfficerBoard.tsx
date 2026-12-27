@@ -31,6 +31,14 @@ export function OfficerBoard() {
     return () => { on = false; };
   }, [month, toast]);
 
+  // 고치는 중에 탭을 닫거나 새로고침하면 한 번 묻기
+  useEffect(() => {
+    if (!edit) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [edit]);
+
   const startEdit = async (fromLast = false) => {
     if (!fromLast) { setEdit(structuredClone(data ?? blank(month))); return; }
     try {

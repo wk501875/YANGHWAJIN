@@ -109,7 +109,7 @@ export function Reader() {
     const r = await shareVerse(sel.map((v) => ({ n: v.paragraph, text: v.sentence })), ref);
     if (r === 'failed') return;
     const first = share();
-    toast(r === 'copied' ? '복사했어요. 카톡에 붙여 넣어 보내세요' : first ? '공유했어요 · 말씀왕 +1점' : '공유했어요');
+    toast(r === 'copied' ? '복사했어요. 카톡에 붙여 넣어 보내세요' : first ? '공유했어요 · 말씀 랭킹 +1점' : '공유했어요');
     clear();
   }
 

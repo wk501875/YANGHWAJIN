@@ -94,10 +94,10 @@ export function Bible() {
       </div>
       <section className="card tight row between">
         <span className="small">오늘 카톡 공유</span>
-        <span className={`tag ${sharedToday ? 'blue' : ''}`}>{sharedToday ? '완료 · 말씀왕 +1점' : '아직'}</span>
+        <span className={`tag ${sharedToday ? 'blue' : ''}`}>{sharedToday ? '완료 · 말씀 랭킹 +1점' : '아직'}</span>
       </section>
       <p className="tiny muted hint">
-        구절을 누르면 형광펜, 복사, 카톡 공유를 할 수 있어요. 공유는 하루 1번까지 분반 말씀왕 점수에 들어가요.<br />
+        구절을 누르면 형광펜, 복사, 카톡 공유를 할 수 있어요. 공유는 하루 1번까지 분반 말씀 랭킹 점수에 들어가요.<br />
         읽기표 출처: <a className="inherit" href="https://github.com/willswire/mcheyne" target="_blank" rel="noreferrer">willswire/mcheyne</a> (Apache 2.0)
       </p>
     </main>

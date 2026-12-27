@@ -28,6 +28,9 @@ function markSent(day: string) {
   try { localStorage.setItem(NUDGE_KEY, day); } catch { /* storage blocked */ }
 }
 
+/** 앱 이름 공모전 기간에만 홈에 보여요. 공모전이 끝나면 false로 바꾸세요. */
+const NAME_CONTEST = true;
+
 export function Home() {
   const { s, toast } = useApp();
   const { doneToday, streak, studySec } = useDerived();
@@ -111,6 +114,16 @@ export function Home() {
         </button>
       )}
 
+      {NAME_CONTEST && (
+        <Link to="/more/name" className="card list-row nodeco inherit contest-card">
+          <span className="f1 min0">
+            <span className="tiny blue bold block">앱 이름 공모전 진행 중</span>
+            <span className="semi block">우리 앱의 이름을 지어 주세요</span>
+            <span className="tiny muted block">한 사람당 후보 2개까지 낼 수 있어요</span>
+          </span>
+          <Icon name="next" size={18} />
+        </Link>
+      )}
       {staff && todo.data && <TeacherCard todo={todo.data} classId={u.classId ?? undefined} />}
 
       <section className="card stack g14">

@@ -53,7 +53,7 @@ async function absenceAlert(dry: boolean): Promise<{ configured: boolean; classe
   const { data: teachers } = await admin.from('profiles').select('id, class_id').eq('approved', true).in('role', ['teacher', 'admin']).in('class_id', ids);
   const rows = (teachers ?? []).map((t) => {
     const n = perClass[(cls ?? []).find((c) => c.id === t.class_id)!.name];
-    return { user_id: t.id, kind: 'absence', title: '연속 불참 학생이 있어요', body: `우리 반에 토요교제나 주일을 2번 연속 빠진 학생이 ${n}명 있어요. 관리자 홈에서 확인해요`, link: '/more/admin' };
+    return { user_id: t.id, kind: 'absence', title: '연속 불참 학생이 있어요', body: `우리 반에 토요교제나 주일을 2번 연속 빠진 학생이 ${n}명 있어요. 관리자 홈에서 확인해 주세요`, link: '/more/admin' };
   });
   if (rows.length) { const ins = await admin.from('notifications').insert(rows); if (ins.error) throw ins.error; }
   return { configured: true, classes: perClass, notified: rows.length };

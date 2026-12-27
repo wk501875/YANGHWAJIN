@@ -87,7 +87,7 @@ export function BibleBooks() {
       )}
       {section('구약', 1, 39)}
       {section('신약', 40, 66)}
-      <span className="tiny muted px4">여기서 읽는 건 맥체인 읽음 기록과 말씀왕 점수에 들어가지 않아요.</span>
+      <span className="tiny muted px4">여기서 읽는 건 맥체인 읽음 기록과 말씀 랭킹 점수에 들어가지 않아요.</span>
     </main>
   );
 }

@@ -1,9 +1,9 @@
 import type { ClassScore } from '../api/types';
 
-/** 토요교제·주일 1회 출석마다 말씀왕 보너스 점수. 서버 0017_attendance_bonus.sql과 같은 값. */
+/** 토요교제·주일 1회 출석마다 말씀 랭킹 보너스 점수. 서버 0017_attendance_bonus.sql과 같은 값. */
 export const ATTEND_POINTS = 2;
 
-/** 말씀왕 = (1인 평균 읽은 장 수 + 1인 평균 카톡 공유 횟수 + 1인 평균 출석 보너스) × 참여 비율 */
+/** 말씀 랭킹 = (1인 평균 읽은 장 수 + 1인 평균 카톡 공유 횟수 + 1인 평균 출석 보너스) × 참여 비율 */
 export function wordScore(s: ClassScore): number {
   return wordBase(s) * (s.participatingRead / s.members);
 }
@@ -14,7 +14,7 @@ export const GOAL_BONUS_HOURS = 0.5;
 export const STUDY_DAY_MIN_SEC = 600;
 export const GOAL_CHOICES_SEC = [3600, 5400, 7200, 10800, 14400, 21600];
 
-/** 열공왕 = (1인 평균 공부 시간 + 1인 평균 목표 보너스) × 참여 비율 */
+/** 공부 랭킹 = (1인 평균 공부 시간 + 1인 평균 목표 보너스) × 참여 비율 */
 export function studyScore(s: ClassScore): number {
   return (s.avgStudyHours + s.avgBonusHours) * (s.participatingStudy / s.members);
 }
@@ -31,7 +31,7 @@ export function rank<T extends ClassScore>(list: T[], score: (s: T) => number, p
 
 /** 분반 없는 선생님 한 줄 (분반 레이스에는 나오지만 시상은 분반끼리만). */
 export const isSolo = (s: ClassScore) => s.classId.startsWith('solo:');
-/** 열공왕: 공부 기록이 없는 선생님 한 줄은 빼요 (시범 기간이 끝나면 0이라). */
+/** 공부 랭킹: 공부 기록이 없는 선생님 한 줄은 빼요 (시범 기간이 끝나면 0이라). */
 export const studyRows = <T extends ClassScore>(l: T[]) => l.filter((s) => !isSolo(s) || s.avgStudyHours > 0);
 
 export const fmt1 = (n: number) => n.toFixed(1);

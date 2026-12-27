@@ -195,8 +195,8 @@ export function Admin() {
       {/* 시상 */}
       <section className="card stack">
         <h3>이번 달 시상</h3>
-        <div className="row between small"><span>말씀왕 분반</span><b>{word ? `${className(word.classId)} · ${fmt1(wordScore(word))}점` : '아직 기록 없음'}</b></div>
-        <div className="row between small"><span>열공왕 분반</span><b>{study ? `${className(study.classId)} · ${fmt1(studyScore(study))}점` : '아직 기록 없음'}</b></div>
+        <div className="row between small"><span>말씀 랭킹 1위</span><b>{word ? `${className(word.classId)} · ${fmt1(wordScore(word))}점` : '아직 기록 없음'}</b></div>
+        <div className="row between small"><span>공부 랭킹 1위</span><b>{study ? `${className(study.classId)} · ${fmt1(studyScore(study))}점` : '아직 기록 없음'}</b></div>
         {isAdmin
           ? <button className="btn" disabled={!word || !study} onClick={() => {
               const d = new Date(); const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;

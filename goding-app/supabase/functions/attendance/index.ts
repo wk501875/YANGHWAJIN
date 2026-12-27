@@ -1,7 +1,7 @@
 // 출석부(구글 시트) 연동 — 선생님만.
 //  { action: 'read', months: ['2026-11', '2026-12'] } → { configured, months: { '2026-12': [{ name, cls, sat: {날짜: bool}, sun: {...} }] } }
 //  { action: 'push', postId }                         → 승인된 교제록 참석자를 출석부에 다시 표시
-//  { action: 'sync' }                                 → 이번 달·지난달 출석을 attendance_marks로 옮김 (말씀왕 출석 보너스용).
+//  { action: 'sync' }                                 → 이번 달·지난달 출석을 attendance_marks로 옮김 (말씀 랭킹 출석 보너스용).
 //                                                       매시간 cron이 x-push-secret로 부르고, 선생님도 부를 수 있음.
 //  { action: 'check', date, kind, name, cls, state }  → 출석 체크 화면: 한 학생의 그 날짜 칸을 참석/불참/빈칸으로 (state: 'present'|'absent'|'none', 예전 화면은 present: bool)
 //  { action: 'absentRest', date, kind, cls, names }  → 그 반에서 아직 안 적은(빈칸) 학생들을 한꺼번에 불참으로
@@ -59,7 +59,7 @@ async function absenceAlert(dry: boolean): Promise<{ configured: boolean; classe
   return { configured: true, classes: perClass, notified: rows.length };
 }
 
-/** 출석 체크 화면에서 한 칸 바꾸기. 출석부에 쓰고, 말씀왕 보너스용 attendance_marks도 바로 맞춘다. */
+/** 출석 체크 화면에서 한 칸 바꾸기. 출석부에 쓰고, 말씀 랭킹 보너스용 attendance_marks도 바로 맞춘다. */
 async function checkOne(body: { date?: unknown; kind?: unknown; name?: unknown; cls?: unknown; present?: unknown; state?: unknown }) {
   const date = String(body.date ?? ''), kind = body.kind === 'sun' ? 'sun' : 'sat', name = String(body.name ?? '').trim(), cls = String(body.cls ?? '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !name) return json({ status: 'error', result: '날짜와 이름이 필요해요.' }, 400);

@@ -112,7 +112,7 @@ export function Home() {
       {awards.length > 0 && (
         <section className="card stack g6">
           <h3>{Number(awards[0].month.slice(5, 7))}월 시상</h3>
-          {awards.map((a) => <div key={a.category} className="row between small"><span>{a.category === 'word' ? '말씀왕' : '열공왕'}</span><b>{className(a.classId)}{a.classId === u.classId ? ' · 우리 반' : ''}</b></div>)}
+          {awards.map((a) => <div key={a.category} className="row between small"><span>{a.category === 'word' ? '말씀 랭킹 1위' : '공부 랭킹 1위'}</span><b>{className(a.classId)}{a.classId === u.classId ? ' · 우리 반' : ''}</b></div>)}
         </section>
       )}
 
@@ -122,8 +122,8 @@ export function Home() {
           <span className="tiny muted">{daysLeft === 0 ? '오늘 마감' : `D-${daysLeft}`}</span>
         </div>
         <div className="seg mb6" role="group" aria-label="부문">
-          <button aria-pressed={kind === 'word'} onClick={() => setKind('word')}>말씀왕</button>
-          <button aria-pressed={kind === 'study'} onClick={() => setKind('study')}>열공왕</button>
+          <button aria-pressed={kind === 'word'} onClick={() => setKind('word')}>말씀 랭킹</button>
+          <button aria-pressed={kind === 'study'} onClick={() => setKind('study')}>공부 랭킹</button>
         </div>
         {scoresErr && ranked.length === 0 && <div className="small py8 danger">순위를 불러오지 못했어요. <button className="linkbtn" onClick={reloadScores}>다시 시도</button></div>}
         {scoresLoading && ranked.length === 0 && !scoresErr && <div className="small muted py8">순위를 불러오는 중…</div>}
